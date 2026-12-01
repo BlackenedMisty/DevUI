@@ -91,7 +91,8 @@ export function AgentSidebar({ mode, open, models, modelId, agents, activeTab, p
               </div>
             ))}
           </div>
-          <button className="btn btn--primary agent-add" onClick={onAdd}>＋ Add model</button>
+          <button className="btn btn--primary agent-add" onClick={onAdd} disabled={!modelId}>＋ Add selected model</button>
+          <p className="agent-meta">Add configures the model selected above, then warms it.</p>
         </section>
 
         {projectName && <p className="agent-meta agent-project">Project: {projectName}</p>}

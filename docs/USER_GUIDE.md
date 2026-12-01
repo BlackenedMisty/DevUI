@@ -35,10 +35,10 @@ scripts/start-ollama-cpu.sh
 ## Settings
 
 - **Theme** — OpenCode Dark, VS Code Dark, Desktop Light.
-- **Text size** — Small, Normal, Large quick toggle for sitting close or across the room.
+- **Text size** — Small (18px), Normal (20px), Large (22px) quick toggle for sitting close or across the room.
 - **Git** — project selector, status, diff, commit, push. The old bottom Git panel is gone.
 
-Theme and text size are saved in the browser.
+Theme and text size are saved in the browser. The chat pane scrolls; the composer stays pinned to the bottom.
 
 ## Agents sidebar
 
@@ -53,14 +53,16 @@ Green dot = model loaded/running. Grey = lane up but model idle. Red = lane down
 
 ### Add and load an agent
 
-1. **＋ Add model**.
-2. Select a model (the resident model is excluded).
-3. **Use** opens the configure page:
+1. Pick the model in the sidebar **Resident chat model** selector.
+2. Press **＋ Add selected model**. The configure page opens for that model directly.
+3. Set:
    - **Context size** — defaults to the model's `num_ctx`.
    - **System prompt** — blank uses the READ-only agent default.
    - **Skills** — optional, from `/api/skills`.
    - **Interaction** — interactive session or prompt → reply.
 4. **Load** sends a warm request to the model's lane (`POST /api/agents/load`) and opens its tab.
+
+**Back** lets you choose a different model instead.
 
 Each loaded agent keeps its config and gets a tab in the center. Unload with **×**.
 

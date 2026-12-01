@@ -305,7 +305,7 @@ export default function App() {
       />
 
       <SettingsPanel open={settingsOpen} theme={theme} textSize={textSize} projectId={projectId} onTheme={setTheme} onTextSize={setTextSize} onClose={() => setSettingsOpen(false)} />
-      <AddModelPanel open={addOpen} residentId={modelId} onLoad={loadAgent} onClose={() => setAddOpen(false)} />
+      <AddModelPanel open={addOpen} initialModel={selectedModel} onLoad={loadAgent} onClose={() => setAddOpen(false)} />
       <DebugDrawer />
     </div>
   );

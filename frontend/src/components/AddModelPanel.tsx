@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
-import type { AgentConfigInput, Interaction, LoadResult, ModelStatus, Skill } from '../lib/types';
+import type { AgentConfigInput, Interaction, LoadResult, ModelInfo, ModelStatus, Skill } from '../lib/types';
 
 interface Props {
   open: boolean;
-  residentId: string;
+  initialModel?: ModelInfo | null;
   onClose: () => void;
   onLoad: (config: AgentConfigInput) => Promise<LoadResult>;
 }
 
 type Step = 'pick' | 'configure';
 
-export function AddModelPanel({ open, residentId, onClose, onLoad }: Props) {
+export function AddModelPanel({ open, initialModel, onClose, onLoad }: Props) {
   const [step, setStep] = useState<Step>('pick');
   const [models, setModels] = useState<ModelStatus[]>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
@@ -26,11 +26,19 @@ export function AddModelPanel({ open, residentId, onClose, onLoad }: Props) {
 
   useEffect(() => {
     if (!open) return;
-    setStep('pick'); setPicked(null); setQuery(''); setError(''); setLoading(false);
+    setQuery(''); setError(''); setLoading(false);
     setContextSize(32768); setSystemPrompt(''); setSelectedSkills(new Set()); setInteraction('interactive');
+    if (initialModel) {
+      setPicked({ ...initialModel, lane_ok: true, loaded: false, size_gb: 0 });
+      setContextSize(initialModel.num_ctx || 32768);
+      setStep('configure');
+    } else {
+      setPicked(null);
+      setStep('pick');
+    }
     api.modelsStatus().then(d => setModels(d.models ?? [])).catch(e => setError((e as Error).message));
     api.skills().then(d => setSkills(d.skills ?? [])).catch(() => setSkills([]));
-  }, [open]);
+  }, [open, initialModel]);
 
   useEffect(() => {
     if (!open) return;
@@ -41,7 +49,7 @@ export function AddModelPanel({ open, residentId, onClose, onLoad }: Props) {
 
   if (!open) return null;
 
-  const available = models.filter(m => m.id !== residentId && m.label.toLowerCase().includes(query.toLowerCase()));
+  const available = models.filter(m => m.label.toLowerCase().includes(query.toLowerCase()));
   const total = available.reduce((sum, m) => sum + (m.size_gb || 0), 0);
 
   function use(model: ModelStatus) {
@@ -99,7 +107,7 @@ export function AddModelPanel({ open, residentId, onClose, onLoad }: Props) {
                   <span className="model-pick__use">Use</span>
                 </button>
               ))}
-              {available.length === 0 && <p className="muted">No other models. Change the resident model to free one up.</p>}
+              {available.length === 0 && <p className="muted">No models match that search.</p>}
             </div>
           </>
         ) : (

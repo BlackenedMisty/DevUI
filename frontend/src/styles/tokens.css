@@ -77,8 +77,9 @@ html[data-theme="light"] {
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
 body { margin: 0; background: var(--main); color: var(--text); font-family: var(--font-sans); font-size: 16px; }
-html[data-text="small"] body { font-size: 14px; }
-html[data-text="large"] body { font-size: 18px; }
+html[data-text="small"] body { font-size: 18px; }
+html[data-text="normal"] body { font-size: 20px; }
+html[data-text="large"] body { font-size: 22px; }
 button, input, textarea, select { font: inherit; }
 button { color: inherit; }
 a { color: var(--focus); }
