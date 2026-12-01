@@ -20,8 +20,11 @@ async def get(conversation_id: str):
 @router.patch("/{conversation_id}")
 async def patch(conversation_id: str, body: dict):
     title = (body.get("title") or "").strip()[:200]
-    if not title: raise HTTPException(400, "title required")
-    return await store.rename_conversation(conversation_id, title)
+    if title:
+        return await store.rename_conversation(conversation_id, title)
+    if "project_id" in body:
+        return await store.set_project(conversation_id, body.get("project_id") or None)
+    raise HTTPException(400, "title or project_id required")
 
 @router.delete("/{conversation_id}")
 async def delete(conversation_id: str):

@@ -61,6 +61,16 @@ Pop defaults to `num_ctx=32768`. NAS is 131072. CPU can keep 3 models. NAS keeps
 
 Current projects: `devui`, `beluchis`, `template`, `client-center`.
 
+Create from the toolbar **＋** or:
+
+```http
+POST /api/projects
+{ "project_id": "beluchis", "name": "Beluchis Pizza",
+  "path": "/opt/dev/VibeCoding/Beluchis_pizza", "remote": "origin", "branch": "main" }
+```
+
+Paths must be existing directories. `project_id` is a lowercase slug. New chats bind to the selected project so briefs, RAG and tools use it.
+
 ## Models
 
 `config/models.json` holds the catalog and aliases.

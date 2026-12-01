@@ -10,6 +10,7 @@ import { JobPanel } from './components/JobPanel';
 import { GitPanel } from './components/GitPanel';
 import { AgentSidebar } from './components/AgentSidebar';
 import { AgentView } from './components/AgentView';
+import { ProjectPicker } from './components/ProjectPicker';
 import './styles/tokens.css';
 import './styles/app.css';
 
@@ -24,6 +25,7 @@ export default function App() {
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [modelId, setModelId] = useState('qwen3.5-4b');
   const [streaming, setStreaming] = useState(false);
+  const [projectId, setProjectId] = useState('');
   const [agentOpen, setAgentOpen] = useState(true);
   const [agentTabs, setAgentTabs] = useState<AgentTab[]>([]);
   const [activeTab, setActiveTab] = useState('chat');
@@ -41,8 +43,8 @@ export default function App() {
   }, []);
 
   async function refresh() { setConversations(await api.listConversations()); }
-  async function select(id: string) { setActiveId(id); const data = await api.getConversation(id); setMessages(data.messages); }
-  async function create() { const c = await api.createConversation(); await refresh(); await select(c.id); }
+  async function select(id: string) { setActiveId(id); const data = await api.getConversation(id); setMessages(data.messages); setProjectId(data.conversation.project_id ?? ''); }
+  async function create() { const c = await api.createConversation('New chat', projectId); await refresh(); await select(c.id); }
   async function rename(id: string, title: string) { await api.renameConversation(id, title); await refresh(); }
   async function remove(id: string) { await api.deleteConversation(id); const next = conversations.filter(c => c.id !== id); setConversations(next); if (activeId === id) { setActiveId(null); setMessages([]); } }
 
@@ -55,7 +57,8 @@ export default function App() {
   async function send(text: string) {
     setError(null);
     let id = activeId;
-    if (!id) { const c = await api.createConversation(text.slice(0, 60)); id = c.id; setActiveId(id); await refresh(); }
+    if (!id) { const c = await api.createConversation(text.slice(0, 60), projectId); id = c.id; setActiveId(id); await refresh(); }
+    else if (projectId) { await api.setConversationProject(id, projectId).catch(() => undefined); }
     const userMsg: Message = { id: crypto.randomUUID(), conversation_id: id, role: 'user', content: text, created_at: new Date().toISOString() };
     const assistantId = crypto.randomUUID();
     const assistant: Message = { id: assistantId, conversation_id: id, role: 'assistant', content: '', created_at: new Date().toISOString() };
@@ -133,6 +136,7 @@ export default function App() {
             {models.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
           </select>
           <label className="sr-only" htmlFor="lane">Model lane</label><select id="lane" value={lane} onChange={e => setLane(e.target.value as Lane)}>{lanes.map(l => <option key={l}>{l}</option>)}</select>
+          <ProjectPicker value={projectId} onChange={setProjectId} />
           <span className="status">health: {health}</span>
         </header>
         <nav className="agent-tabs" aria-label="Conversation and agent streams">
@@ -155,7 +159,7 @@ export default function App() {
           </>
         )}
       </main>
-      <AgentSidebar mode={mode} open={agentOpen} onMode={setMode} onRun={runAgents} onOpen={openAgent} onToggle={() => setAgentOpen(value => !value)} />
+      <AgentSidebar mode={mode} open={agentOpen} excludeModelId={selectedModel?.id} onMode={setMode} onRun={runAgents} onOpen={openAgent} onToggle={() => setAgentOpen(value => !value)} />
       <DebugDrawer />
     </div>
   );

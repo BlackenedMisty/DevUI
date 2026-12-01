@@ -17,6 +17,9 @@ async def get_messages(conversation_id: str) -> list[dict]:
 async def rename_conversation(conversation_id: str, title: str) -> dict:
     p = await pool(); row = await p.fetchrow("UPDATE conversations SET title=$2, updated_at=now() WHERE id=$1 RETURNING *", conversation_id, title); return dict(row)
 
+async def set_project(conversation_id: str, project_id: str | None) -> dict:
+    p = await pool(); row = await p.fetchrow("UPDATE conversations SET project_id=$2, updated_at=now() WHERE id=$1 RETURNING *", conversation_id, project_id); return dict(row)
+
 async def delete_conversation(conversation_id: str) -> None:
     p = await pool(); await p.execute("DELETE FROM conversations WHERE id=$1", conversation_id)
 

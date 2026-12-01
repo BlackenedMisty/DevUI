@@ -27,6 +27,8 @@ scripts/start-ollama-cpu.sh
 - **PLAN / BUILD** — owner switches mode; model cannot.
 - **Model picker** — all catalogued models: Qwen, Gemma, Claude local, DeepSeek, coder, Nemotron, LFM, Alice.
 - **Lane picker** — `docker-gpu`, `docker-cpu`, `nas`; selecting a model moves the lane automatically.
+- **Project picker** — select a project or create a new one; new chats bind to it for briefs, RAG and tools.
+- **Git panel** — collapsed by default; expand to see status/diff/commit/push.
 - **Stop** — aborts upstream request and pending gates.
 - **Regenerate / Edit / Copy** — message actions.
 - **Clients jobs** — approved Client Center requests; start, approve plan, push, retry, cancel.
@@ -38,7 +40,7 @@ scripts/start-ollama-cpu.sh
 
 The collapsible right sidebar has two panes:
 
-- **Top:** mode (`PLAN` / `REVIEW` / `BUILD`), model checkboxes, per-model size, total size, task prompt, **Run on selected**.
+- **Top:** mode (`PLAN` / `REVIEW` / `BUILD`), model checkboxes, per-model size, total size, task prompt, **Run on selected**. The model currently used in the main chat is excluded from this agent list.
 - **Bottom:** running/recent agent jobs, elapsed time, ETA, status.
 
 Green dot = model loaded/running. Grey = lane up but model idle. Red = lane down.

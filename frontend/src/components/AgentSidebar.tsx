@@ -5,6 +5,7 @@ import type { AgentJob, Mode, ModelStatus } from '../lib/types';
 interface Props {
   mode: Mode;
   open: boolean;
+  excludeModelId?: string;
   onMode: (mode: Mode) => void;
   onRun: (modelIds: string[], prompt: string) => void;
   onOpen: (jobId: string) => void;
@@ -13,7 +14,7 @@ interface Props {
 
 const MODES: Mode[] = ['PLAN', 'REVIEW', 'BUILD'];
 
-export function AgentSidebar({ mode, open, onMode, onRun, onOpen, onToggle }: Props) {
+export function AgentSidebar({ mode, open, excludeModelId, onMode, onRun, onOpen, onToggle }: Props) {
   const [models, setModels] = useState<ModelStatus[]>([]);
   const [jobs, setJobs] = useState<AgentJob[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set(['qwen3.5-4b']));
@@ -29,8 +30,14 @@ export function AgentSidebar({ mode, open, onMode, onRun, onOpen, onToggle }: Pr
   }
   useEffect(() => { refresh(); const id = setInterval(refresh, 4000); return () => clearInterval(id); }, []);
 
-  const total = useMemo(() => models.filter(m => selected.has(m.id)).reduce((sum, m) => sum + (m.size_gb || 0), 0), [models, selected]);
+  const visible = useMemo(() => models.filter(m => m.id !== excludeModelId), [models, excludeModelId]);
+  const total = useMemo(() => visible.filter(m => selected.has(m.id)).reduce((sum, m) => sum + (m.size_gb || 0), 0), [visible, selected]);
   const running = jobs.filter(j => j.status === 'running');
+
+  useEffect(() => {
+    if (!excludeModelId) return;
+    setSelected(current => { if (!current.has(excludeModelId)) return current; const next = new Set(current); next.delete(excludeModelId); return next; });
+  }, [excludeModelId]);
 
   function toggle(id: string) {
     setSelected(current => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
@@ -58,7 +65,7 @@ export function AgentSidebar({ mode, open, onMode, onRun, onOpen, onToggle }: Pr
           </div>
 
           <div className="agent-models">
-            {models.map(model => (
+            {visible.map(model => (
               <label key={model.id} className="agent-model">
                 <input type="checkbox" checked={selected.has(model.id)} onChange={() => toggle(model.id)} />
                 <span className={`agent-dot ${model.loaded ? 'agent-dot--up' : model.lane_ok ? 'agent-dot--idle' : 'agent-dot--down'}`} title={model.loaded ? 'running' : model.lane_ok ? 'lane up, model idle' : 'lane down'} />

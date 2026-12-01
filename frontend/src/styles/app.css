@@ -29,6 +29,14 @@ select { background: var(--panel); color: var(--text); border: 1px solid var(--b
 .code-block { background: var(--panel); border-radius: 12px; padding: 10px; overflow: auto; font-family: var(--font-mono); font-size: 13px; }
 code { font-family: var(--font-mono); background: rgba(255,255,255,0.06); border-radius: 4px; padding: 1px 4px; }
 pre code { background: transparent; padding: 0; }
+.project-picker { display: flex; gap: 4px; align-items: center; position: relative; }
+.project-picker select { max-width: 170px; }
+.project-modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 60; padding: 20px; }
+.project-modal__inner { width: min(420px, 100%); background: var(--sidebar); border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.project-modal__inner h3 { margin: 0 0 4px; }
+.project-modal__inner label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.project-modal__inner input { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; }
+.project-modal__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .agent-sidebar { width: 330px; border-left: 1px solid var(--border); background: var(--sidebar); padding: 10px; display: flex; flex-direction: column; min-height: 100%; }
 .agent-sidebar--collapsed { width: 40px; align-items: center; padding: 8px 4px; gap: 10px; }
 .agent-rail { writing-mode: vertical-rl; color: var(--muted); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
@@ -72,6 +80,7 @@ pre code { background: transparent; padding: 0; }
 .debug-pull { display: flex; gap: 6px; } .debug-pull input { flex: 1; min-width: 0; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px; }
 .debug-pre { max-height: 160px; overflow: auto; white-space: pre-wrap; background: var(--panel); border-radius: 8px; padding: 8px; font-size: 11px; }
 .git { border-top: 1px solid var(--border); padding: 10px 16px; max-height: 34vh; overflow: auto; }
+.git--collapsed { max-height: none; padding-top: 6px; padding-bottom: 6px; }
 .git__head { display: flex; gap: 8px; align-items: center; }
 .git__title { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 auto 8px 0; }
 .git__output { max-height: 120px; overflow: auto; white-space: pre-wrap; background: var(--panel); border-radius: 8px; padding: 8px; font-family: var(--font-mono); font-size: 12px; }

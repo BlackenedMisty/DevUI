@@ -10,7 +10,9 @@ async function json<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   listConversations: () => json<Conversation[]>('/api/conversations'),
-  createConversation: (title = 'New chat') => json<Conversation>('/api/conversations', { method: 'POST', body: JSON.stringify({ title }) }),
+  createConversation: (title = 'New chat', projectId?: string) => json<Conversation>('/api/conversations', { method: 'POST', body: JSON.stringify({ title, project_id: projectId || null }) }),
+  setConversationProject: (id: string, projectId: string | null) => json<Conversation>(`/api/conversations/${id}`, { method: 'PATCH', body: JSON.stringify({ project_id: projectId }) }),
+  createProject: (data: { project_id: string; name: string; path: string; remote?: string; branch?: string }) => json<Project>('/api/projects', { method: 'POST', body: JSON.stringify(data) }),
   getConversation: (id: string) => json<{ conversation: Conversation; messages: Message[] }>(`/api/conversations/${id}`),
   renameConversation: (id: string, title: string) => json<Conversation>(`/api/conversations/${id}`, { method: 'PATCH', body: JSON.stringify({ title }) }),
   deleteConversation: (id: string) => json<{ ok: boolean }>(`/api/conversations/${id}`, { method: 'DELETE' }),
