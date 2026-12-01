@@ -90,6 +90,45 @@ Paths must be existing directories. `project_id` is a lowercase slug. New chats 
 
 API: `GET /api/models`, `GET /api/models/{id-or-alias}`. The chat picker sends the resolved model tag; `delegate.ask` accepts an alias or exact tag.
 
+### Load and configure an agent
+
+`POST /api/agents/load` sends a warm request to the model's lane so the first turn is fast:
+
+```http
+POST /api/agents/load
+{ "model_id": "gemma3-1b", "context_size": 32768, "keep_alive": "30m" }
+```
+
+`POST /api/agents/stream` accepts optional per-agent settings:
+
+```json
+{
+  "model_id": "gemma3-1b",
+  "prompt": "Summarise the plan",
+  "context_size": 32768,
+  "system_prompt": "You are a planner.",
+  "skills": ["devui"]
+}
+```
+
+Skills are appended to the system prompt. `GET /api/skills` lists what the configure page offers.
+
+## UI settings
+
+Theme and text size are browser-local, stored in `localStorage`:
+
+| Key | Values |
+|---|---|
+| `devui.theme` | `opencode`, `vscode`, `light` |
+| `devui.textSize` | `small`, `normal`, `large` |
+| `devui.sidebarOpen` | boolean |
+| `devui.resident` | resident model id |
+| `devui.agentConfigs` | loaded agent configs |
+| `devui.doc` | shared document text |
+| `devui.docSplit` | split view boolean |
+
+Themes use CSS variables in `frontend/src/styles/tokens.css`. Text size changes the body font scale.
+
 ## Profiles, allowlist, approvals
 
 - `profiles/default.json` — tool allow-list.

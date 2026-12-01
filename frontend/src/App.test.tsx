@@ -13,7 +13,9 @@ it('renders DevUI shell with PLAN/BUILD and lanes', async () => {
   render(<App />);
   expect((await screen.findAllByText('DevUI')).length).toBeGreaterThan(0);
   expect(screen.getAllByRole('button', { name: 'PLAN' }).length).toBeGreaterThan(0);
-  expect(screen.getAllByRole('button', { name: 'REVIEW' }).length).toBeGreaterThan(0);
   expect(screen.getAllByRole('button', { name: 'BUILD' }).length).toBeGreaterThan(0);
-  expect(screen.getByLabelText('Model lane')).toBeTruthy();
+  expect(screen.getAllByRole('button', { name: 'REVIEW' }).length).toBeGreaterThan(0);
+  expect(screen.getByLabelText('Resident model')).toBeTruthy();
+  expect(screen.getByLabelText('Send to')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Document' })).toBeTruthy();
 });

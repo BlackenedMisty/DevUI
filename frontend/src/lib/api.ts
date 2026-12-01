@@ -1,4 +1,4 @@
-import type { AgentJob, ClientRequest, Conversation, Gate, GitResult, Lane, Message, Mode, ModelInfo, ModelStatus, Project } from './types';
+import type { AgentJob, ClientRequest, Conversation, Gate, GitResult, Lane, LoadResult, Message, Mode, ModelInfo, ModelStatus, Project, Skill } from './types';
 
 const base = '';
 
@@ -22,7 +22,9 @@ export const api = {
   pullModel: (name: string, lane = 'docker-cpu') => json<Record<string, unknown>>('/api/ollama/pull', { method: 'POST', body: JSON.stringify({ name, lane }) }),
   models: () => json<{ models: ModelInfo[]; aliases: Record<string, ModelInfo | null> }>('/api/models'),
   modelsStatus: () => json<{ models: ModelStatus[] }>('/api/models/status'),
+  skills: () => json<{ skills: Skill[] }>('/api/skills'),
   agents: () => json<{ jobs: AgentJob[] }>('/api/agents'),
+  loadAgent: (data: { model_id: string; context_size?: number | null; keep_alive?: string }) => json<LoadResult>('/api/agents/load', { method: 'POST', body: JSON.stringify(data) }),
   cancelAgent: (id: string) => json<{ ok: boolean }>(`/api/agents/${id}/cancel`, { method: 'POST' }),
   health: () => json<{ ok: boolean }>('/health'),
   gates: () => json<{ gates: Gate[] }>('/api/gates?status=pending'),
@@ -86,13 +88,22 @@ export async function streamChat(opts: {
 export async function streamAgent(opts: {
   modelId: string;
   prompt: string;
+  contextSize?: number;
+  systemPrompt?: string;
+  skills?: string[];
   signal: AbortSignal;
   onEvent: (event: string, data: Record<string, unknown>) => void;
 }): Promise<void> {
   const res = await fetch('/api/agents/stream', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model_id: opts.modelId, prompt: opts.prompt }),
+    body: JSON.stringify({
+      model_id: opts.modelId,
+      prompt: opts.prompt,
+      context_size: opts.contextSize,
+      system_prompt: opts.systemPrompt,
+      skills: opts.skills
+    }),
     signal: opts.signal
   });
   if (!res.ok || !res.body) throw new Error(`${res.status} ${await res.text()}`);

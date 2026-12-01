@@ -23,41 +23,70 @@ scripts/start-ollama-cpu.sh
 
 ## Main screen
 
-- **Sidebar** — conversations, new chat, rename, hard delete.
-- **PLAN / BUILD** — owner switches mode; model cannot.
-- **Model picker** — all catalogued models: Qwen, Gemma, Claude local, DeepSeek, coder, Nemotron, LFM, Alice.
-- **Lane picker** — `docker-gpu`, `docker-cpu`, `nas`; selecting a model moves the lane automatically.
-- **Project picker** — select a project or create a new one; new chats bind to it for briefs, RAG and tools.
-- **Git panel** — collapsed by default; expand to see status/diff/commit/push.
-- **Stop** — aborts upstream request and pending gates.
-- **Regenerate / Edit / Copy** — message actions.
-- **Clients jobs** — approved Client Center requests; start, approve plan, push, retry, cancel.
-- **Git** — project selector, status, diff, commit, push.
+- **Left sidebar** — conversations, new chat, rename, hard delete. Collapse with **☰**; reopen with **☰** in the toolbar.
+- **Center tabs** — **Document**, **Chat**, and one tab per loaded agent.
+- **Settings** — theme, text size, and Git. Open from **⚙** in the toolbar or **⚙ Settings** in the sidebar.
+- **Project picker** — one project at a time; new chats bind to it for briefs, RAG and tools.
+- **Composer** — the only place that sends to a model, with a **Send to** selector.
 - **Approvals** — pending gates; approve/deny with preview.
+- **Clients jobs** — approved Client Center requests; start, approve plan, push, retry, cancel.
 - **Debug** — lanes, last metrics, pull-model panel.
+
+## Settings
+
+- **Theme** — OpenCode Dark, VS Code Dark, Desktop Light.
+- **Text size** — Small, Normal, Large quick toggle for sitting close or across the room.
+- **Git** — project selector, status, diff, commit, push. The old bottom Git panel is gone.
+
+Theme and text size are saved in the browser.
 
 ## Agents sidebar
 
-The collapsible right sidebar has two panes:
+The collapsible right sidebar contains:
 
-- **Top:** mode (`PLAN` / `REVIEW` / `BUILD`), model checkboxes, per-model size, total size, task prompt, **Run on selected**. The model currently used in the main chat is excluded from this agent list.
-- **Bottom:** running/recent agent jobs, elapsed time, ETA, status.
+- **Mode** — `PLAN` → `BUILD` → `REVIEW` (owner switches mode; the model cannot).
+- **Resident chat model** — the model used by the **Chat** tab. Picking one moves the lane automatically.
+- **Loaded agents** — each loaded model with status, interaction mode and context size.
+- **＋ Add model** — pick a model, press **Use**, confirm settings, then **Load**.
 
 Green dot = model loaded/running. Grey = lane up but model idle. Red = lane down.
 
-Run one or many models. Each opens a stream tab in the main pane. Click a running job in the bottom pane to reopen its tab.
+### Add and load an agent
 
-REVIEW is read-only like PLAN but without job writes.
+1. **＋ Add model**.
+2. Select a model (the resident model is excluded).
+3. **Use** opens the configure page:
+   - **Context size** — defaults to the model's `num_ctx`.
+   - **System prompt** — blank uses the READ-only agent default.
+   - **Skills** — optional, from `/api/skills`.
+   - **Interaction** — interactive session or prompt → reply.
+4. **Load** sends a warm request to the model's lane (`POST /api/agents/load`) and opens its tab.
 
-## Chat
+Each loaded agent keeps its config and gets a tab in the center. Unload with **×**.
 
-1. Click **New**.
-2. Choose **PLAN** for read-only analysis.
-3. Choose **BUILD** for writes/exec, each with approval.
-4. Pick a lane.
-5. Send. **Stop** cancels.
+`REVIEW` is read-only like `PLAN` but without job writes.
 
-Conversations are hard-deleted with confirmation.
+## Chat and sending
+
+The composer at the bottom is the only send interface:
+
+1. Pick a target in **Send to** — the resident chat or a loaded agent.
+2. Type and press Enter, or **Send**.
+3. Resident targets stream into **Chat**; agent targets stream into that agent's tab.
+
+**Stop** cancels the selected target (chat or agent). Conversations are hard-deleted with confirmation.
+
+## Shared document
+
+The **Document** tab is a single-project scratchpad:
+
+- Write plans, questions and decisions in the middle editor.
+- **Split agents** shows loaded agents either side of the document.
+- **Append to doc** pulls an agent's answer into the document.
+- **Copy** copies the doc; **To composer** loads it into the composer.
+- **Start build** switches to `BUILD`, sets the target to the resident chat, and drops the document into the composer.
+
+The document is saved in the browser.
 
 ## Approvals
 
@@ -71,7 +100,7 @@ Conversations are hard-deleted with confirmation.
 
 ## Git
 
-Use the **Git** panel:
+Open **Settings → Git**:
 
 - select a project (`devui`, `beluchis`, `template`, `client-center`)
 - see status and diff

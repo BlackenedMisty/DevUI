@@ -1,6 +1,9 @@
 export type Role = 'user' | 'assistant' | 'system' | 'tool';
-export type Mode = 'PLAN' | 'REVIEW' | 'BUILD';
+export type Mode = 'PLAN' | 'BUILD' | 'REVIEW';
 export type Lane = 'docker-gpu' | 'docker-cpu' | 'nas';
+export type Theme = 'opencode' | 'vscode' | 'light';
+export type TextSize = 'small' | 'normal' | 'large';
+export type Interaction = 'interactive' | 'oneshot';
 
 export interface Conversation {
   id: string;
@@ -79,13 +82,45 @@ export interface AgentTab {
   jobId?: string;
   modelId: string;
   label: string;
+  lane: Lane;
+  model: string;
+  contextSize: number;
+  systemPrompt: string;
+  skills: string[];
+  interaction: Interaction;
   prompt: string;
   content: string;
   thinking?: string;
-  status: 'starting' | 'running' | 'complete' | 'error' | 'cancelled';
+  status: 'idle' | 'starting' | 'running' | 'complete' | 'error' | 'cancelled';
   error?: string;
   startedAt: number;
   elapsed?: number;
+}
+
+export interface AgentConfigInput {
+  modelId: string;
+  label: string;
+  lane: Lane;
+  model: string;
+  contextSize: number;
+  systemPrompt: string;
+  skills: string[];
+  interaction: Interaction;
+}
+
+export interface Skill {
+  id: string;
+  name: string;
+  path?: string;
+  description?: string;
+}
+
+export interface LoadResult {
+  ok: boolean;
+  error?: string;
+  lane?: string;
+  model?: string;
+  context_size?: number | null;
 }
 
 export interface Project {

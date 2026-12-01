@@ -10,9 +10,10 @@ interface Props {
   onRename: (id: string, title: string) => void;
   onDelete: (id: string) => void;
   onToggle: () => void;
+  onSettings: () => void;
 }
 
-export function Sidebar({ conversations, activeId, open, onNew, onSelect, onRename, onDelete, onToggle }: Props) {
+export function Sidebar({ conversations, activeId, open, onNew, onSelect, onRename, onDelete, onToggle, onSettings }: Props) {
   return (
     <aside className="sidebar" data-open={open} aria-label="Conversations">
       <div className="sidebar__top">
@@ -24,7 +25,10 @@ export function Sidebar({ conversations, activeId, open, onNew, onSelect, onRena
         {conversations.map(c => <ConversationItem key={c.id} c={c} active={c.id === activeId} onSelect={onSelect} onRename={onRename} onDelete={onDelete} />)}
         {conversations.length === 0 && <li className="empty">No chats yet.</li>}
       </ul>
-      <div className="sidebar__footer"><span className="status">PVT · no auth · `devui` schema</span></div>
+      <div className="sidebar__footer">
+        <button className="btn sidebar__settings" onClick={onSettings}>⚙ Settings</button>
+        <span className="status">PVT · no auth · `devui` schema</span>
+      </div>
     </aside>
   );
 }

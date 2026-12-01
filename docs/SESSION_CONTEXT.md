@@ -19,8 +19,13 @@ DevUI grew from an empty scaffold into a working local developer chat/job runner
 - READ-only NAS subagent
 - debug drawer, metrics, model pull, backups
 - real Git status/diff/commit/push
-- collapsible Agents sidebar with two panes, model multi-select, total GB, green/grey/red status, live agent stream tabs, elapsed/ETA
+- collapsible Agents sidebar with resident chat model, add/configure/load model flow (context size, system prompt, skills, interactive or prompt→reply), green/grey/red status
 - model catalog with 16 models and aliases (Claude, Gemma, DeepSeek, coder, Nemotron, LFM, Alice)
+- Settings panel with OpenCode Dark, VS Code Dark and Desktop Light themes, Small/Normal/Large text, and Git moved out of the bottom panel
+- center Document/Chat/agent tabs; shared document editor with split agent columns and append-to-doc
+- global composer with a **Send to** selector; the only place that sends to a model
+- collapsible left conversations sidebar
+- `POST /api/agents/load` warms a model on its lane; agent streams accept per-agent context, system prompt and skills
 
 ## Repos
 
@@ -52,14 +57,14 @@ DevUI grew from an empty scaffold into a working local developer chat/job runner
 
 ## RAG
 
-- Full DevUI index: **184 chunks, 1024 dims** before the docs were added.
+- Full DevUI index: **202 chunks, 1024 dims** before the latest UI docs were added.
 - Index path: `/home/admin/.local/share/devui/index/devui/`.
 - Search example: “conversations and messages persistence” → `backend/app/services/conversations.py` score **0.6264**.
 - This doc should be re-indexed after creation.
 
 ## Tests
 
-- Backend: **24 passed**.
+- Backend: **27 passed**.
 - Frontend: typecheck, test, build pass.
 - Template: `next build` passes.
 - Client Center: `next build` passes.
@@ -80,6 +85,10 @@ DevUI grew from an empty scaffold into a working local developer chat/job runner
 - Template has delivery zones/address wizard and Facebook/Instagram poster.
 - Beluchis has `DevDir/notices.json`, `DevDir/resources.json`, Contact the Developer.
 - Client Center has request sync/approve/reply.
+- UI sends only from the global composer with a **Send to** model selector.
+- Loaded agents get center tabs and persist in browser localStorage.
+- Git commands live in **Settings → Git**.
+- Theme and text size are browser-local UI settings; no server state.
 
 ## Test the local agent
 

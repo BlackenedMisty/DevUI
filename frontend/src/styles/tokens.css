@@ -1,7 +1,8 @@
 @import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
 
-:root {
+:root,
+html[data-theme="opencode"] {
   color-scheme: dark;
   --sidebar: #171717;
   --main: #212121;
@@ -14,6 +15,13 @@
   --focus: #7fb3ff;
   --danger: #ff8a80;
   --ok: #8ddc9c;
+  --hover: rgba(255, 255, 255, 0.06);
+  --active: rgba(255, 255, 255, 0.12);
+  --card: #1b1b1b;
+  --input: #171717;
+  --primary-bg: #f5f5f5;
+  --primary-text: #111111;
+  --code-bg: rgba(255, 255, 255, 0.06);
   --column: 692px;
   --pill: 768px;
   --sidebar-width: 260px;
@@ -22,9 +30,55 @@
   --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, monospace;
 }
 
+html[data-theme="vscode"] {
+  color-scheme: dark;
+  --sidebar: #252526;
+  --main: #1e1e1e;
+  --panel: #2d2d30;
+  --text: #d4d4d4;
+  --muted: #969696;
+  --border: #3c3c3c;
+  --scrollbar: #424242;
+  --scrollbar-hover: #5a5a5a;
+  --focus: #569cd6;
+  --danger: #f48771;
+  --ok: #89d185;
+  --hover: rgba(255, 255, 255, 0.06);
+  --active: rgba(86, 156, 214, 0.22);
+  --card: #252526;
+  --input: #1e1e1e;
+  --primary-bg: #0e639c;
+  --primary-text: #ffffff;
+  --code-bg: rgba(255, 255, 255, 0.07);
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --sidebar: #f3f4f6;
+  --main: #ffffff;
+  --panel: #f0f1f3;
+  --text: #1f2328;
+  --muted: #6b7280;
+  --border: #d7dbe0;
+  --scrollbar: #c5cad1;
+  --scrollbar-hover: #9aa2ad;
+  --focus: #2563eb;
+  --danger: #b91c1c;
+  --ok: #15803d;
+  --hover: rgba(0, 0, 0, 0.05);
+  --active: rgba(37, 99, 235, 0.12);
+  --card: #f7f8fa;
+  --input: #ffffff;
+  --primary-bg: #2563eb;
+  --primary-text: #ffffff;
+  --code-bg: rgba(0, 0, 0, 0.06);
+}
+
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
-body { margin: 0; background: var(--main); color: var(--text); font-family: var(--font-sans); }
+body { margin: 0; background: var(--main); color: var(--text); font-family: var(--font-sans); font-size: 16px; }
+html[data-text="small"] body { font-size: 14px; }
+html[data-text="large"] body { font-size: 18px; }
 button, input, textarea, select { font: inherit; }
 button { color: inherit; }
 a { color: var(--focus); }
