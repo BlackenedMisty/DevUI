@@ -25,7 +25,8 @@ scripts/start-ollama-cpu.sh
 
 - **Sidebar** — conversations, new chat, rename, hard delete.
 - **PLAN / BUILD** — owner switches mode; model cannot.
-- **Lane picker** — `docker-gpu`, `docker-cpu`, `nas`.
+- **Model picker** — all catalogued models: Qwen, Gemma, Claude local, DeepSeek, coder, Nemotron, LFM, Alice.
+- **Lane picker** — `docker-gpu`, `docker-cpu`, `nas`; selecting a model moves the lane automatically.
 - **Stop** — aborts upstream request and pending gates.
 - **Regenerate / Edit / Copy** — message actions.
 - **Clients jobs** — approved Client Center requests; start, approve plan, push, retry, cancel.

@@ -42,6 +42,15 @@ export interface ClientRequest {
   job_phase?: string | null;
 }
 
+export interface ModelInfo {
+  id: string;
+  label: string;
+  lane: Lane;
+  model: string;
+  num_ctx: number;
+  role: string;
+}
+
 export interface Project {
   project_id: string;
   name: string;

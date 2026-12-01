@@ -1,4 +1,4 @@
-import type { ClientRequest, Conversation, Gate, GitResult, Lane, Message, Mode, Project } from './types';
+import type { ClientRequest, Conversation, Gate, GitResult, Lane, Message, Mode, ModelInfo, Project } from './types';
 
 const base = '';
 
@@ -18,6 +18,7 @@ export const api = {
   system: () => json<Record<string, unknown>>('/api/system'),
   metrics: () => json<{ metrics: Record<string, unknown>[] }>('/api/metrics'),
   pullModel: (name: string, lane = 'docker-cpu') => json<Record<string, unknown>>('/api/ollama/pull', { method: 'POST', body: JSON.stringify({ name, lane }) }),
+  models: () => json<{ models: ModelInfo[]; aliases: Record<string, ModelInfo | null> }>('/api/models'),
   health: () => json<{ ok: boolean }>('/health'),
   gates: () => json<{ gates: Gate[] }>('/api/gates?status=pending'),
   approveGate: (id: string, confirm = false) => json<{ ok: boolean; status: string }>(`/api/gates/${id}/approve`, { method: 'POST', body: JSON.stringify({ confirm }) }),
@@ -41,6 +42,7 @@ export async function streamChat(opts: {
   conversationId: string;
   message: string;
   lane: Lane;
+  model?: string;
   mode: Mode;
   signal: AbortSignal;
   onEvent: (event: string, data: unknown) => void;
@@ -48,7 +50,7 @@ export async function streamChat(opts: {
   const res = await fetch('/api/chat/stream', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ conversation_id: opts.conversationId, message: opts.message, lane: opts.lane, mode: opts.mode }),
+    body: JSON.stringify({ conversation_id: opts.conversationId, message: opts.message, lane: opts.lane, model: opts.model, mode: opts.mode }),
     signal: opts.signal
   });
   if (!res.ok || !res.body) throw new Error(`${res.status} ${await res.text()}`);

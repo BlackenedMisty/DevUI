@@ -19,6 +19,7 @@ from app.api.git import router as git_router
 from app.api.context import router as context_router
 from app.api.rag import router as rag_router
 from app.api.skills import router as skills_router
+from app.api.models import router as models_router
 
 setup_logging()
 
@@ -41,6 +42,7 @@ app.include_router(git_router)
 app.include_router(context_router)
 app.include_router(rag_router)
 app.include_router(skills_router)
+app.include_router(models_router)
 
 dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 if dist.exists():

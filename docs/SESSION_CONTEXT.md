@@ -45,6 +45,7 @@ DevUI grew from an empty scaffold into a working local developer chat/job runner
 - `docker-gpu` — `qwen3.5:4b`, 32768 context.
 - `docker-cpu` — qwen embeddings + small models, 3 loaded.
 - NAS — `gemma4-128k`, 2 loaded.
+- Model catalog/aliases: `config/models.json`; every available model is exposed in the chat model picker and to `delegate.ask` — including `claude`, `gemma`, `deepseek`, `coder`, `nemotron`, `lfm`, `alice`.
 - Postgres `client-center-postgres`, `client_center`, `devui` schema.
 
 ## RAG

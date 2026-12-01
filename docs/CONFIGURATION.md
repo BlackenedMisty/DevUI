@@ -61,6 +61,25 @@ Pop defaults to `num_ctx=32768`. NAS is 131072. CPU can keep 3 models. NAS keeps
 
 Current projects: `devui`, `beluchis`, `template`, `client-center`.
 
+## Models
+
+`config/models.json` holds the catalog and aliases.
+
+| Alias | Model | Lane |
+|---|---|---|
+| `qwen` | `qwen3.5:4b` | docker-gpu |
+| `qwen-small` | `qwen3.5:2.3b` | docker-gpu |
+| `gemma` | `gemma4-128k` | nas |
+| `claude` | `my-claude-4.6-thinking:q8_0` | nas |
+| `deepseek` | `deepseek-v4-flash:9b` | nas |
+| `reasoner` | `deepseek-r1-distill-qwen:7b` | nas |
+| `coder` | `qwen2.5-coder:14b` | docker-cpu |
+| `nemotron` | `nemotron-3.5-bolt:e4b` | docker-cpu |
+| `lfm` | `lfm2.5-thinking` | nas |
+| `alice` | `alice:latest` | docker-cpu |
+
+API: `GET /api/models`, `GET /api/models/{id-or-alias}`. The chat picker sends the resolved model tag; `delegate.ask` accepts an alias or exact tag.
+
 ## Profiles, allowlist, approvals
 
 - `profiles/default.json` — tool allow-list.

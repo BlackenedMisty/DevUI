@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, cancelChat, streamChat } from './lib/api';
-import type { Conversation, Lane, Message, Mode } from './lib/types';
+import type { Conversation, Lane, Message, Mode, ModelInfo } from './lib/types';
 import { Sidebar } from './components/Sidebar';
 import { MessageView } from './components/Message';
 import { ChatInput } from './components/ChatInput';
@@ -19,12 +19,15 @@ export default function App() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [mode, setMode] = useState<Mode>('PLAN');
   const [lane, setLane] = useState<Lane>('docker-gpu');
+  const [models, setModels] = useState<ModelInfo[]>([]);
+  const [modelId, setModelId] = useState('qwen3.5-4b');
   const [streaming, setStreaming] = useState(false);
   const [open, setOpen] = useState(true);
   const [health, setHealth] = useState<string>('checking');
   const [error, setError] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
   const active = useMemo(() => conversations.find(c => c.id === activeId) ?? null, [conversations, activeId]);
+  const selectedModel = useMemo(() => models.find(m => m.id === modelId) ?? null, [models, modelId]);
 
   async function refresh() { setConversations(await api.listConversations()); }
   async function select(id: string) { setActiveId(id); const data = await api.getConversation(id); setMessages(data.messages); }
@@ -32,7 +35,11 @@ export default function App() {
   async function rename(id: string, title: string) { await api.renameConversation(id, title); await refresh(); }
   async function remove(id: string) { await api.deleteConversation(id); const next = conversations.filter(c => c.id !== id); setConversations(next); if (activeId === id) { setActiveId(null); setMessages([]); } }
 
-  useEffect(() => { refresh().catch(e => setError(String(e))); api.health().then(() => setHealth('ok')).catch(() => setHealth('degraded')); }, []);
+  useEffect(() => {
+    refresh().catch(e => setError(String(e)));
+    api.health().then(() => setHealth('ok')).catch(() => setHealth('degraded'));
+    api.models().then(data => { setModels(data.models ?? []); const fallback = data.models?.find(m => m.lane === lane); if (fallback) setModelId(fallback.id); }).catch(() => undefined);
+  }, []);
 
   async function send(text: string) {
     setError(null);
@@ -45,7 +52,7 @@ export default function App() {
     setStreaming(true);
     abort.current = new AbortController();
     try {
-      await streamChat({ conversationId: id, message: text, lane, mode, signal: abort.current.signal, onEvent: (event, data) => {
+      await streamChat({ conversationId: id, message: text, lane, model: selectedModel?.model, mode, signal: abort.current.signal, onEvent: (event, data) => {
         if (event === 'token') { const token = typeof data === 'string' ? data : String((data as { token?: string }).token ?? ''); setMessages(m => m.map(x => x.id === assistantId ? { ...x, content: x.content + token } : x)); }
         if (event === 'error') setError(String(typeof data === 'string' ? data : (data as { message?: string }).message ?? data));
       } });
@@ -66,6 +73,10 @@ export default function App() {
           <button className="btn btn--icon" aria-label="Toggle sidebar" onClick={() => setOpen(o => !o)}>☰</button>
           <div className="toolbar__title">{active?.title ?? 'New chat'}</div>
           <div className="segmented" role="group" aria-label="Mode"><button aria-pressed={mode === 'PLAN'} onClick={() => setMode('PLAN')}>PLAN</button><button aria-pressed={mode === 'BUILD'} onClick={() => setMode('BUILD')}>BUILD</button></div>
+          <label className="sr-only" htmlFor="model">Model</label>
+          <select id="model" value={modelId} onChange={e => { const id = e.target.value; setModelId(id); const found = models.find(m => m.id === id); if (found) setLane(found.lane); }}>
+            {models.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
+          </select>
           <label className="sr-only" htmlFor="lane">Model lane</label><select id="lane" value={lane} onChange={e => setLane(e.target.value as Lane)}>{lanes.map(l => <option key={l}>{l}</option>)}</select>
           <span className="status">health: {health}</span>
         </header>
