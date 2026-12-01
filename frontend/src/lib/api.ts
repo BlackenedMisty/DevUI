@@ -1,4 +1,4 @@
-import type { ClientRequest, Conversation, Gate, GitResult, Lane, Message, Mode, ModelInfo, Project } from './types';
+import type { AgentJob, ClientRequest, Conversation, Gate, GitResult, Lane, Message, Mode, ModelInfo, ModelStatus, Project } from './types';
 
 const base = '';
 
@@ -19,6 +19,9 @@ export const api = {
   metrics: () => json<{ metrics: Record<string, unknown>[] }>('/api/metrics'),
   pullModel: (name: string, lane = 'docker-cpu') => json<Record<string, unknown>>('/api/ollama/pull', { method: 'POST', body: JSON.stringify({ name, lane }) }),
   models: () => json<{ models: ModelInfo[]; aliases: Record<string, ModelInfo | null> }>('/api/models'),
+  modelsStatus: () => json<{ models: ModelStatus[] }>('/api/models/status'),
+  agents: () => json<{ jobs: AgentJob[] }>('/api/agents'),
+  cancelAgent: (id: string) => json<{ ok: boolean }>(`/api/agents/${id}/cancel`, { method: 'POST' }),
   health: () => json<{ ok: boolean }>('/health'),
   gates: () => json<{ gates: Gate[] }>('/api/gates?status=pending'),
   approveGate: (id: string, confirm = false) => json<{ ok: boolean; status: string }>(`/api/gates/${id}/approve`, { method: 'POST', body: JSON.stringify({ confirm }) }),
@@ -76,6 +79,46 @@ export async function streamChat(opts: {
       opts.onEvent(event, parsed);
     }
   }
+}
+
+export async function streamAgent(opts: {
+  modelId: string;
+  prompt: string;
+  signal: AbortSignal;
+  onEvent: (event: string, data: Record<string, unknown>) => void;
+}): Promise<void> {
+  const res = await fetch('/api/agents/stream', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model_id: opts.modelId, prompt: opts.prompt }),
+    signal: opts.signal
+  });
+  if (!res.ok || !res.body) throw new Error(`${res.status} ${await res.text()}`);
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let idx;
+    while ((idx = buffer.indexOf('\n\n')) >= 0) {
+      const raw = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 2);
+      let event = 'message'; let data = '';
+      for (const line of raw.split('\n')) {
+        if (line.startsWith('event:')) event = line.slice(6).trim();
+        if (line.startsWith('data:')) data += line.slice(5).trim();
+      }
+      let parsed: Record<string, unknown> = {};
+      try { parsed = JSON.parse(data); } catch { /* raw */ }
+      opts.onEvent(event, parsed);
+    }
+  }
+}
+
+export async function cancelAgent(jobId: string): Promise<void> {
+  await fetch(`/api/agents/${jobId}/cancel`, { method: 'POST' }).catch(() => undefined);
 }
 
 export async function cancelChat(conversationId: string): Promise<void> {

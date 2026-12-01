@@ -1,5 +1,5 @@
 export type Role = 'user' | 'assistant' | 'system' | 'tool';
-export type Mode = 'PLAN' | 'BUILD';
+export type Mode = 'PLAN' | 'REVIEW' | 'BUILD';
 export type Lane = 'docker-gpu' | 'docker-cpu' | 'nas';
 
 export interface Conversation {
@@ -49,6 +49,43 @@ export interface ModelInfo {
   model: string;
   num_ctx: number;
   role: string;
+}
+
+export interface ModelStatus extends ModelInfo {
+  size_gb: number;
+  lane_ok: boolean;
+  loaded: boolean;
+  expires_at?: string | null;
+}
+
+export interface AgentJob {
+  id: string;
+  model_id: string;
+  label: string;
+  lane: string;
+  model: string;
+  prompt: string;
+  status: 'running' | 'complete' | 'error' | 'cancelled';
+  started_at: number;
+  ended_at: number | null;
+  elapsed_seconds: number;
+  eta_seconds: number;
+  content: string;
+  error: string | null;
+}
+
+export interface AgentTab {
+  key: string;
+  jobId?: string;
+  modelId: string;
+  label: string;
+  prompt: string;
+  content: string;
+  thinking?: string;
+  status: 'starting' | 'running' | 'complete' | 'error' | 'cancelled';
+  error?: string;
+  startedAt: number;
+  elapsed?: number;
 }
 
 export interface Project {

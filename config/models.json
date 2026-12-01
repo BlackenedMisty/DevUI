@@ -12,21 +12,149 @@
     "alice": "alice-1.5b"
   },
   "models": [
-    { "id": "qwen3.5-4b", "label": "Qwen 3.5 4B", "lane": "docker-gpu", "model": "qwen3.5:4b", "num_ctx": 32768, "role": "primary chat / tools" },
-    { "id": "qwen3.5-2.3b", "label": "Qwen 3.5 2.3B", "lane": "docker-gpu", "model": "nas:5001/models/qwen3.5:2.3b", "num_ctx": 32768, "role": "small GPU chat" },
-    { "id": "gemma4-128k", "label": "Gemma 4 128K", "lane": "nas", "model": "nas:5001/models/gemma4-128k:e4b-it-q4_K_M", "num_ctx": 131072, "role": "long-context analyst / default subagent" },
-    { "id": "gemma4", "label": "Gemma 4 (NAS)", "lane": "nas", "model": "nas:5001/models/gemma4:latest", "num_ctx": 131072, "role": "general chat" },
-    { "id": "gemma4-e4b", "label": "Gemma 4 E4B", "lane": "nas", "model": "nas:5001/models/gemma4:e4b-it-q4_K_M", "num_ctx": 131072, "role": "general chat" },
-    { "id": "gemma4-e2b", "label": "Gemma 4 E2B Uncensored", "lane": "nas", "model": "nas:5001/models/gemma4-e2b-uncensored:q6_k", "num_ctx": 131072, "role": "small long-context" },
-    { "id": "claude-4.6-thinking", "label": "Claude 4.6 Thinking (local)", "lane": "nas", "model": "nas:5001/models/my-claude-4.6-thinking:q8_0", "num_ctx": 131072, "role": "deep analysis / planning" },
-    { "id": "deepseek-v4-flash", "label": "DeepSeek V4 Flash 9B", "lane": "nas", "model": "nas:5001/models/deepseek-v4-flash:9b", "num_ctx": 131072, "role": "reasoning / code" },
-    { "id": "deepseek-r1-7b", "label": "DeepSeek R1 Distill 7B", "lane": "nas", "model": "nas:5001/models/deepseek-r1-distill-qwen:7b", "num_ctx": 131072, "role": "reasoning" },
-    { "id": "qwen2.5-coder-14b", "label": "Qwen 2.5 Coder 14B", "lane": "docker-cpu", "model": "nas:5001/models/qwen2.5-coder:14b", "num_ctx": 65536, "role": "code generation" },
-    { "id": "nemotron-3.5-bolt", "label": "Nemotron 3.5 Bolt", "lane": "docker-cpu", "model": "nas:5001/models/nemotron-3.5-bolt:e4b", "num_ctx": 65536, "role": "small utility" },
-    { "id": "lfm2.5-thinking", "label": "LFM 2.5 Thinking", "lane": "nas", "model": "nas:5001/models/lfm2.5-1.2b-thinking-heretic-distill:q8_0", "num_ctx": 131072, "role": "fast thinking" },
-    { "id": "alice-1.5b", "label": "Alice 1.5B", "lane": "docker-cpu", "model": "nas:5001/models/alice:latest", "num_ctx": 65536, "role": "tiny utility" },
-    { "id": "llama3.2-1b", "label": "Llama 3.2 1B", "lane": "docker-gpu", "model": "nas:5001/models/llama3.2:1b", "num_ctx": 32768, "role": "tiny utility" },
-    { "id": "llama3.2", "label": "Llama 3.2", "lane": "docker-gpu", "model": "nas:5001/models/llama3.2:latest", "num_ctx": 32768, "role": "general chat" },
-    { "id": "gemma3-1b", "label": "Gemma 3 1B", "lane": "docker-gpu", "model": "nas:5001/models/gemma3:1b-it-qat", "num_ctx": 32768, "role": "tiny utility" }
+    {
+      "id": "qwen3.5-4b",
+      "label": "Qwen 3.5 4B",
+      "lane": "docker-gpu",
+      "model": "qwen3.5:4b",
+      "num_ctx": 32768,
+      "role": "primary chat / tools",
+      "size_gb": 3.0
+    },
+    {
+      "id": "qwen3.5-2.3b",
+      "label": "Qwen 3.5 2.3B",
+      "lane": "docker-gpu",
+      "model": "nas:5001/models/qwen3.5:2.3b",
+      "num_ctx": 32768,
+      "role": "small GPU chat",
+      "size_gb": 1.8
+    },
+    {
+      "id": "gemma4-128k",
+      "label": "Gemma 4 128K",
+      "lane": "nas",
+      "model": "nas:5001/models/gemma4-128k:e4b-it-q4_K_M",
+      "num_ctx": 131072,
+      "role": "long-context analyst / default subagent",
+      "size_gb": 9.9
+    },
+    {
+      "id": "gemma4",
+      "label": "Gemma 4 (NAS)",
+      "lane": "nas",
+      "model": "nas:5001/models/gemma4:latest",
+      "num_ctx": 131072,
+      "role": "general chat",
+      "size_gb": 9.9
+    },
+    {
+      "id": "gemma4-e4b",
+      "label": "Gemma 4 E4B",
+      "lane": "nas",
+      "model": "nas:5001/models/gemma4:e4b-it-q4_K_M",
+      "num_ctx": 131072,
+      "role": "general chat",
+      "size_gb": 5.5
+    },
+    {
+      "id": "gemma4-e2b",
+      "label": "Gemma 4 E2B Uncensored",
+      "lane": "nas",
+      "model": "nas:5001/models/gemma4-e2b-uncensored:q6_k",
+      "num_ctx": 131072,
+      "role": "small long-context",
+      "size_gb": 3.0
+    },
+    {
+      "id": "claude-4.6-thinking",
+      "label": "Claude 4.6 Thinking (local)",
+      "lane": "nas",
+      "model": "nas:5001/models/my-claude-4.6-thinking:q8_0",
+      "num_ctx": 131072,
+      "role": "deep analysis / planning",
+      "size_gb": 8.5
+    },
+    {
+      "id": "deepseek-v4-flash",
+      "label": "DeepSeek V4 Flash 9B",
+      "lane": "nas",
+      "model": "nas:5001/models/deepseek-v4-flash:9b",
+      "num_ctx": 131072,
+      "role": "reasoning / code",
+      "size_gb": 5.5
+    },
+    {
+      "id": "deepseek-r1-7b",
+      "label": "DeepSeek R1 Distill 7B",
+      "lane": "nas",
+      "model": "nas:5001/models/deepseek-r1-distill-qwen:7b",
+      "num_ctx": 131072,
+      "role": "reasoning",
+      "size_gb": 4.5
+    },
+    {
+      "id": "qwen2.5-coder-14b",
+      "label": "Qwen 2.5 Coder 14B",
+      "lane": "docker-cpu",
+      "model": "nas:5001/models/qwen2.5-coder:14b",
+      "num_ctx": 65536,
+      "role": "code generation",
+      "size_gb": 9.0
+    },
+    {
+      "id": "nemotron-3.5-bolt",
+      "label": "Nemotron 3.5 Bolt",
+      "lane": "docker-cpu",
+      "model": "nas:5001/models/nemotron-3.5-bolt:e4b",
+      "num_ctx": 65536,
+      "role": "small utility",
+      "size_gb": 6.3
+    },
+    {
+      "id": "lfm2.5-thinking",
+      "label": "LFM 2.5 Thinking",
+      "lane": "nas",
+      "model": "nas:5001/models/lfm2.5-1.2b-thinking-heretic-distill:q8_0",
+      "num_ctx": 131072,
+      "role": "fast thinking",
+      "size_gb": 1.3
+    },
+    {
+      "id": "alice-1.5b",
+      "label": "Alice 1.5B",
+      "lane": "docker-cpu",
+      "model": "nas:5001/models/alice:latest",
+      "num_ctx": 65536,
+      "role": "tiny utility",
+      "size_gb": 1.7
+    },
+    {
+      "id": "llama3.2-1b",
+      "label": "Llama 3.2 1B",
+      "lane": "docker-gpu",
+      "model": "nas:5001/models/llama3.2:1b",
+      "num_ctx": 32768,
+      "role": "tiny utility",
+      "size_gb": 1.3
+    },
+    {
+      "id": "llama3.2",
+      "label": "Llama 3.2",
+      "lane": "docker-gpu",
+      "model": "nas:5001/models/llama3.2:latest",
+      "num_ctx": 32768,
+      "role": "general chat",
+      "size_gb": 2.0
+    },
+    {
+      "id": "gemma3-1b",
+      "label": "Gemma 3 1B",
+      "lane": "docker-gpu",
+      "model": "nas:5001/models/gemma3:1b-it-qat",
+      "num_ctx": 32768,
+      "role": "tiny utility",
+      "size_gb": 0.8
+    }
   ]
 }

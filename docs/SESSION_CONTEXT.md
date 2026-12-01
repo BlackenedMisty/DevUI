@@ -19,6 +19,8 @@ DevUI grew from an empty scaffold into a working local developer chat/job runner
 - READ-only NAS subagent
 - debug drawer, metrics, model pull, backups
 - real Git status/diff/commit/push
+- collapsible Agents sidebar with two panes, model multi-select, total GB, green/grey/red status, live agent stream tabs, elapsed/ETA
+- model catalog with 16 models and aliases (Claude, Gemma, DeepSeek, coder, Nemotron, LFM, Alice)
 
 ## Repos
 

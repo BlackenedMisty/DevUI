@@ -1,6 +1,9 @@
 """P10 READ-only subagents on separate model lanes."""
 from __future__ import annotations
 
+import json
+from typing import AsyncIterator
+
 import httpx
 
 from app.core.config import settings
@@ -33,3 +36,33 @@ async def ask(prompt: str, lane_name: str = "nas", model: str | None = None, num
         return {"ok": False, "error": f"subagent {lane_name} failed: HTTP {response.status_code}", "lane": lane_name}
     body = response.json()
     return {"ok": True, "untrusted": True, "lane": lane_name, "model": chosen, "content": (body.get("message") or {}).get("content", ""), "eval_count": body.get("eval_count")}
+
+
+async def stream(prompt: str, model_id: str, cancelled: set[str], job_id: str, num_ctx: int | None = None) -> AsyncIterator[dict]:
+    resolved = models.resolve(model_id)
+    if not resolved:
+        yield {"event": "error", "data": {"message": f"unknown model: {model_id}"}}
+        return
+    lane_name = resolved["lane"]
+    cfg = lane(lane_name)
+    endpoint = cfg["endpoint"].rstrip("/")
+    timeout = settings.nas_timeout_seconds if lane_name == "nas" else settings.request_timeout_seconds
+    payload = {
+        "model": resolved["model"],
+        "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
+        "stream": True,
+        "options": {"num_ctx": num_ctx or resolved.get("num_ctx") or (settings.nas_num_ctx if lane_name == "nas" else settings.num_ctx)},
+    }
+    async with httpx.AsyncClient(timeout=httpx.Timeout(timeout, connect=10.0)) as client:
+        async with client.stream("POST", endpoint + "/api/chat", json=payload) as response:
+            if response.status_code >= 400:
+                body = await response.aread(); yield {"event": "error", "data": {"message": f"HTTP {response.status_code}: {body.decode(errors='replace')[:300]}"}}; return
+            async for line in response.aiter_lines():
+                if job_id in cancelled: yield {"event": "cancel", "data": {"message": "cancelled"}}; return
+                if not line.strip(): continue
+                chunk = json.loads(line); message = chunk.get("message") or {}; thinking = message.get("thinking") or ""; token = message.get("content") or ""
+                if thinking: yield {"event": "thinking", "data": {"token": thinking}}
+                if token: yield {"event": "token", "data": {"token": token}}
+                if chunk.get("done"):
+                    yield {"event": "done", "data": {"content": message.get("content", ""), "eval_count": chunk.get("eval_count"), "done_reason": chunk.get("done_reason"), "model": resolved["model"], "lane": lane_name}}
+                    return

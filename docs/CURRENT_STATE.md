@@ -2,7 +2,7 @@
 
 DevUI Phase 1–7 complete; P8–P11 implemented/partial.
 
-- Frontend React+TS+Vite, Geist, PLAN/BUILD, lanes, streaming, stop, regenerate, edit, copy, markdown, conversations, rename, hard delete, gate panel, job panel, Git panel, debug drawer.
+- Frontend React+TS+Vite, Geist, PLAN/REVIEW/BUILD, model picker, collapsible Agents sidebar (mode, multi-model selection, total size, run, ETA/status, stream tabs), lanes, streaming, stop, regenerate, edit, copy, markdown, conversations, rename, hard delete, gate panel, job panel, Git panel, debug drawer.
 - Backend FastAPI `/health`, conversations, chat SSE native Ollama `/api/chat`, cancel, `/api/embed`, ollama servers/pull, system, metrics, config, CC job-store helpers.
 - **P5 tool harness:** registry, dispatcher, profiles, allowlist, path containment, secret denylist, write diff, execFile-only, budgets, audit, gates, stop/resume, gate UI. 24 backend tests pass.
 - **P6 Client Center:** minimal CC schema, request/job state, `/api/client/*`, `/api/developer/*`, request intake/sync/approve/reply, CC request UI.

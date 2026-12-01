@@ -34,6 +34,19 @@ scripts/start-ollama-cpu.sh
 - **Approvals** — pending gates; approve/deny with preview.
 - **Debug** — lanes, last metrics, pull-model panel.
 
+## Agents sidebar
+
+The collapsible right sidebar has two panes:
+
+- **Top:** mode (`PLAN` / `REVIEW` / `BUILD`), model checkboxes, per-model size, total size, task prompt, **Run on selected**.
+- **Bottom:** running/recent agent jobs, elapsed time, ETA, status.
+
+Green dot = model loaded/running. Grey = lane up but model idle. Red = lane down.
+
+Run one or many models. Each opens a stream tab in the main pane. Click a running job in the bottom pane to reopen its tab.
+
+REVIEW is read-only like PLAN but without job writes.
+
 ## Chat
 
 1. Click **New**.
