@@ -7,7 +7,7 @@ DevUI Phase 1–7 complete; P8–P11 implemented/partial.
 - **P5 tool harness:** registry, dispatcher, profiles, allowlist, path containment, secret denylist, write diff, execFile-only, budgets, audit, gates, stop/resume, gate UI. 24 backend tests pass.
 - **P6 Client Center:** minimal CC schema, request/job state, `/api/client/*`, `/api/developer/*`, request intake/sync/approve/reply, CC request UI.
 - **P7 context:** project briefs, symbol/file maps, job-state files, loop detector, read-before-dump, brief injection, `/api/context/*`.
-- **P8 RAG:** per-project vector index (`vectors.npy`, `chunks.jsonl`, `meta.json`), CPU qwen embeddings, incremental hash check, hot/cold cache, `/api/rag/index|search|status`, `rag.search`/`rag.index` tools. Real full index is CPU-heavy; synthetic test passes.
+- **P8 RAG:** per-project vector index (`vectors.npy`, `chunks.jsonl`, `meta.json`), CPU qwen embeddings, incremental hash check, hot/cold cache, `/api/rag/index|search|status`, `rag.search`/`rag.index` tools. Full DevUI index verified: **184 chunks, 1024 dims**, search returned `backend/app/services/conversations.py` at **0.6264**.
 - **P9 skills:** `config/skills.json`, `SKILL.md` loader, list/read/search, `/api/skills`, `/api/skills/{id}`, `/api/skills/search`, `skills.list`/`skill.read` tools, sample `devui` skill.
 - **P10 subagents:** READ-only NAS/CPU lanes, 60-minute NAS timeout, untrusted output, `delegate.ask` tool.
 - **P11:** lane status + metrics debug drawer, pull-model panel, backup script, restore test (6 tables), docs.
