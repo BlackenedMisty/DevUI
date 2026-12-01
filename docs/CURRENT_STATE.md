@@ -2,7 +2,7 @@
 
 DevUI Phase 1–7 complete; P8–P11 implemented/partial.
 
-- Frontend React+TS+Vite, Geist, PLAN/BUILD/REVIEW order, Settings panel (OpenCode Dark / VS Code Dark / Desktop Light themes, Small/Normal/Large text, Git), collapsible left conversations sidebar, collapsible Agents sidebar with resident model + add/configure/load model flow, center Document/Chat/agent tabs, shared document editor with split agent columns, global composer with **Send to** model selector, streaming, stop, regenerate, edit, copy, markdown, conversations, rename, hard delete, gate panel, job panel, debug drawer.
+- Frontend React+TS+Vite, Geist, PLAN/BUILD/REVIEW order, Settings panel (OpenCode Dark / VS Code Dark / Desktop Light themes, Small/Normal/Large text, Tabbed/Split/Accordion center view, Git), collapsible left conversations sidebar, collapsible Agents sidebar with resident model + add/configure/load model flow, center Document/Chat/agent panels, shared document editor with split agent columns, global composer with **Send to** model selector and pinned bottom bar, streaming, stop, regenerate, edit, copy, markdown, conversations, rename, hard delete, gate panel, job panel, debug drawer.
 - `POST /api/agents/load` warms a model on its lane; `/api/agents/stream` accepts `context_size`, `system_prompt` and `skills` per agent.
 - Backend FastAPI `/health`, conversations, chat SSE native Ollama `/api/chat`, cancel, `/api/embed`, ollama servers/pull, system, metrics, config, CC job-store helpers.
 - **P5 tool harness:** registry, dispatcher, profiles, allowlist, path containment, secret denylist, write diff, execFile-only, budgets, audit, gates, stop/resume, gate UI. 27 backend tests pass.

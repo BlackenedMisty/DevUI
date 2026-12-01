@@ -22,7 +22,7 @@ DevUI grew from an empty scaffold into a working local developer chat/job runner
 - collapsible Agents sidebar with resident chat model, add/configure/load model flow (context size, system prompt, skills, interactive or prompt→reply), green/grey/red status
 - model catalog with 16 models and aliases (Claude, Gemma, DeepSeek, coder, Nemotron, LFM, Alice)
 - Settings panel with OpenCode Dark, VS Code Dark and Desktop Light themes, Small/Normal/Large text, and Git moved out of the bottom panel
-- center Document/Chat/agent tabs; shared document editor with split agent columns and append-to-doc
+- center Document/Chat/agent panels with Tabbed, Split and Accordion view modes; shared document editor with split agent columns and append-to-doc
 - global composer with a **Send to** selector; the only place that sends to a model
 - collapsible left conversations sidebar
 - `POST /api/agents/load` warms a model on its lane; agent streams accept per-agent context, system prompt and skills

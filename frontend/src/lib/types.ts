@@ -3,6 +3,7 @@ export type Mode = 'PLAN' | 'BUILD' | 'REVIEW';
 export type Lane = 'docker-gpu' | 'docker-cpu' | 'nas';
 export type Theme = 'opencode' | 'vscode' | 'light';
 export type TextSize = 'small' | 'normal' | 'large';
+export type CenterMode = 'tabbed' | 'split' | 'accordion';
 export type Interaction = 'interactive' | 'oneshot';
 
 export interface Conversation {

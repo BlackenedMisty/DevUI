@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, cancelAgent, cancelChat, streamAgent, streamChat } from './lib/api';
-import type { AgentConfigInput, AgentTab, Conversation, LoadResult, Message, Mode, ModelInfo, Project, TextSize, Theme } from './lib/types';
+import type { AgentConfigInput, AgentTab, CenterMode, Conversation, LoadResult, Message, Mode, ModelInfo, Project, TextSize, Theme } from './lib/types';
 import { Sidebar } from './components/Sidebar';
 import { MessageView } from './components/Message';
 import { ChatInput } from './components/ChatInput';
@@ -24,7 +24,9 @@ const STORAGE = {
   resident: 'devui.resident',
   agents: 'devui.agentConfigs',
   doc: 'devui.doc',
-  docSplit: 'devui.docSplit'
+  docSplit: 'devui.docSplit',
+  centerMode: 'devui.centerMode',
+  expanded: 'devui.centerExpanded'
 };
 
 function toConfig(tab: AgentTab): AgentConfigInput {
@@ -64,6 +66,8 @@ export default function App() {
   const [composer, setComposer] = useState('');
   const [doc, setDoc] = useState(() => readStored<string>(STORAGE.doc, ''));
   const [docSplit, setDocSplit] = useState(() => readStored<boolean>(STORAGE.docSplit, false));
+  const [centerMode, setCenterMode] = useState<CenterMode>(() => readStored<CenterMode>(STORAGE.centerMode, 'tabbed'));
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(readStored<string[]>(STORAGE.expanded, ['chat'])));
   const [theme, setTheme] = useState<Theme>(() => readStored<Theme>(STORAGE.theme, 'opencode'));
   const [textSize, setTextSize] = useState<TextSize>(() => readStored<TextSize>(STORAGE.textSize, 'normal'));
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -92,6 +96,8 @@ export default function App() {
   useEffect(() => { writeStored(STORAGE.resident, modelId); }, [modelId]);
   useEffect(() => { writeStored(STORAGE.doc, doc); }, [doc]);
   useEffect(() => { writeStored(STORAGE.docSplit, docSplit); }, [docSplit]);
+  useEffect(() => { writeStored(STORAGE.centerMode, centerMode); }, [centerMode]);
+  useEffect(() => { writeStored(STORAGE.expanded, [...expanded]); }, [expanded]);
   useEffect(() => { writeStored(STORAGE.agents, agentTabs.map(toConfig)); }, [agentTabs]);
 
   useEffect(() => {
@@ -159,7 +165,7 @@ export default function App() {
     setError(null);
     setComposer('');
     const agent = agentTabs.find(tab => tab.key === target);
-    if (agent) { setActiveTab(agent.key); runAgent(agent, text); return; }
+    if (agent) { openTab(agent.key); runAgent(agent, text); return; }
     void sendChat(text);
   }
 
@@ -205,7 +211,7 @@ export default function App() {
     const key = `agent-${config.modelId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const tab: AgentTab = { key, ...config, prompt: '', content: '', status: 'idle', startedAt: Date.now(), elapsed: 0 };
     setAgentTabs(current => [...current, tab]);
-    setActiveTab(key);
+    openTab(key);
     return result;
   }
 
@@ -213,6 +219,7 @@ export default function App() {
     agentControllers.current[key]?.abort();
     delete agentControllers.current[key];
     setAgentTabs(current => current.filter(tab => tab.key !== key));
+    setExpanded(current => { const next = new Set(current); next.delete(key); return next; });
     setActiveTab(current => current === key ? 'chat' : current);
   }
 
@@ -220,7 +227,61 @@ export default function App() {
     setMode('BUILD');
     setComposer(doc);
     setTarget('chat');
-    setActiveTab('chat');
+    openTab('chat');
+  }
+
+  function openTab(key: string) {
+    setActiveTab(key);
+    setExpanded(current => { if (current.has(key)) return current; const next = new Set(current); next.add(key); return next; });
+  }
+
+  function togglePanel(key: string) {
+    setExpanded(current => { const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next; });
+  }
+
+  const panelKeys = useMemo(() => ['doc', 'chat', ...agentTabs.map(tab => tab.key)], [agentTabs]);
+
+  function panelLabel(key: string) {
+    if (key === 'doc') return 'Document';
+    if (key === 'chat') return 'Chat';
+    return agentTabs.find(tab => tab.key === key)?.label ?? key;
+  }
+
+  function panelDot(key: string) {
+    const tab = agentTabs.find(item => item.key === key);
+    if (!tab) return null;
+    const tone = tab.status === 'running' || tab.status === 'starting' ? 'agent-dot--up' : tab.status === 'error' ? 'agent-dot--down' : 'agent-dot--idle';
+    return <span className={`agent-dot ${tone}`} />;
+  }
+
+  const chatPanel = (
+    <section className="messages" aria-live="polite"><div className="column">
+      {messages.length === 0 && <div className="empty"><h1>DevUI</h1><p>One project. Resident chat plus loaded agents. Everything sends from the composer below.</p></div>}
+      {messages.map((m, i) => <MessageView key={m.id} message={m} onRegenerate={m.role === 'assistant' && i === messages.length - 1 ? () => { const lastUser = [...messages].reverse().find(x => x.role === 'user'); if (lastUser) { setMessages(ms => ms.slice(0, -1)); void send(lastUser.content); } } : undefined} onEdit={m.role === 'user' ? async content => { await sendChat(content); } : undefined} />)}
+      {error && <div role="alert" className="status btn--danger">{error}</div>}
+    </div></section>
+  );
+
+  function panelContent(key: string) {
+    if (key === 'doc') {
+      return (
+        <DocumentPanel
+          doc={doc}
+          onDoc={setDoc}
+          split={docSplit}
+          onSplit={setDocSplit}
+          agents={agentTabs}
+          activeAgentKey={agentTabs.find(tab => tab.key === target)?.key}
+          projectName={projectName}
+          onOpenTab={openTab}
+          onStartBuild={startBuild}
+          onSendToComposer={() => setComposer(doc)}
+        />
+      );
+    }
+    if (key === 'chat') return chatPanel;
+    const tab = agentTabs.find(item => item.key === key);
+    return tab ? <AgentView tab={tab} onStop={() => stopAgent(tab)} /> : null;
   }
 
   return (
@@ -235,38 +296,46 @@ export default function App() {
           <button className="btn btn--icon" aria-label="Settings" title="Settings" onClick={() => setSettingsOpen(true)}>⚙</button>
         </header>
 
-        <nav className="agent-tabs" aria-label="Document, chat and agent streams">
-          <button className={activeTab === 'doc' ? 'active' : ''} onClick={() => setActiveTab('doc')}>Document</button>
-          <button className={activeTab === 'chat' ? 'active' : ''} onClick={() => setActiveTab('chat')}>Chat</button>
-          {agentTabs.map(tab => (
-            <button key={tab.key} className={activeTab === tab.key ? 'active' : ''} onClick={() => setActiveTab(tab.key)}>
-              <span className={`agent-dot ${tab.status === 'running' || tab.status === 'starting' ? 'agent-dot--up' : tab.status === 'error' ? 'agent-dot--down' : 'agent-dot--idle'}`} />
-              {tab.label}
-            </button>
-          ))}
-        </nav>
-
-        {activeTab === 'doc' ? (
-          <DocumentPanel
-            doc={doc}
-            onDoc={setDoc}
-            split={docSplit}
-            onSplit={setDocSplit}
-            agents={agentTabs}
-            activeAgentKey={agentTabs.find(tab => tab.key === target)?.key}
-            projectName={projectName}
-            onOpenTab={setActiveTab}
-            onStartBuild={startBuild}
-            onSendToComposer={() => setComposer(doc)}
-          />
-        ) : activeAgent ? (
-          <AgentView tab={activeAgent} onStop={() => stopAgent(activeAgent)} />
+        {centerMode === 'tabbed' ? (
+          <>
+            <nav className="agent-tabs" aria-label="Document, chat and agent streams">
+              <button className={activeTab === 'doc' ? 'active' : ''} onClick={() => openTab('doc')}>Document</button>
+              <button className={activeTab === 'chat' ? 'active' : ''} onClick={() => openTab('chat')}>Chat</button>
+              {agentTabs.map(tab => (
+                <button key={tab.key} className={activeTab === tab.key ? 'active' : ''} onClick={() => openTab(tab.key)}>
+                  <span className={`agent-dot ${tab.status === 'running' || tab.status === 'starting' ? 'agent-dot--up' : tab.status === 'error' ? 'agent-dot--down' : 'agent-dot--idle'}`} />
+                  {tab.label}
+                </button>
+              ))}
+            </nav>
+            {panelContent(activeTab)}
+          </>
+        ) : centerMode === 'split' ? (
+          <div className="center-split" aria-label="Split center view">
+            {panelKeys.map(key => (
+              <section key={key} className="center-panel center-panel--split" aria-label={panelLabel(key)}>
+                <header className="center-panel__head">
+                  <span className="center-panel__label">{panelDot(key)}{panelLabel(key)}</span>
+                </header>
+                <div className="center-panel__body">{panelContent(key)}</div>
+              </section>
+            ))}
+          </div>
         ) : (
-          <section className="messages" aria-live="polite"><div className="column">
-            {messages.length === 0 && <div className="empty"><h1>DevUI</h1><p>One project. Resident chat plus loaded agents. Everything sends from the composer below.</p></div>}
-            {messages.map((m, i) => <MessageView key={m.id} message={m} onRegenerate={m.role === 'assistant' && i === messages.length - 1 ? () => { const lastUser = [...messages].reverse().find(x => x.role === 'user'); if (lastUser) { setMessages(ms => ms.slice(0, -1)); void send(lastUser.content); } } : undefined} onEdit={m.role === 'user' ? async content => { await sendChat(content); } : undefined} />)}
-            {error && <div role="alert" className="status btn--danger">{error}</div>}
-          </div></section>
+          <div className="center-accordion" aria-label="Accordion center view">
+            {panelKeys.map(key => {
+              const isOpen = expanded.has(key);
+              return (
+                <section key={key} className="center-panel center-panel--accordion">
+                  <button className="center-panel__head" aria-expanded={isOpen} onClick={() => togglePanel(key)}>
+                    <span className="center-panel__chevron">{isOpen ? '▾' : '▸'}</span>
+                    <span className="center-panel__label">{panelDot(key)}{panelLabel(key)}</span>
+                  </button>
+                  {isOpen && <div className="center-panel__body">{panelContent(key)}</div>}
+                </section>
+              );
+            })}
+          </div>
         )}
 
         <GatePanel />
@@ -299,12 +368,12 @@ export default function App() {
         onMode={setMode}
         onModel={setModelId}
         onAdd={() => setAddOpen(true)}
-        onOpenTab={setActiveTab}
+        onOpenTab={openTab}
         onUnload={unloadAgent}
         onToggle={() => setAgentOpen(value => !value)}
       />
 
-      <SettingsPanel open={settingsOpen} theme={theme} textSize={textSize} projectId={projectId} onTheme={setTheme} onTextSize={setTextSize} onClose={() => setSettingsOpen(false)} />
+      <SettingsPanel open={settingsOpen} theme={theme} textSize={textSize} centerMode={centerMode} projectId={projectId} onTheme={setTheme} onTextSize={setTextSize} onCenterMode={setCenterMode} onClose={() => setSettingsOpen(false)} />
       <AddModelPanel open={addOpen} initialModel={selectedModel} onLoad={loadAgent} onClose={() => setAddOpen(false)} />
       <DebugDrawer />
     </div>

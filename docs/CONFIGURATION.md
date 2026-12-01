@@ -121,6 +121,8 @@ Theme and text size are browser-local, stored in `localStorage`:
 |---|---|
 | `devui.theme` | `opencode`, `vscode`, `light` |
 | `devui.textSize` | `small`, `normal`, `large` |
+| `devui.centerMode` | `tabbed`, `split`, `accordion` |
+| `devui.centerExpanded` | array of open accordion panel keys |
 | `devui.sidebarOpen` | boolean |
 | `devui.resident` | resident model id |
 | `devui.agentConfigs` | loaded agent configs |

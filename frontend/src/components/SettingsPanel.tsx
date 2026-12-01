@@ -1,14 +1,16 @@
 import { useEffect } from 'react';
 import { GitSettings } from './GitSettings';
-import type { TextSize, Theme } from '../lib/types';
+import type { CenterMode, TextSize, Theme } from '../lib/types';
 
 interface Props {
   open: boolean;
   theme: Theme;
   textSize: TextSize;
+  centerMode: CenterMode;
   projectId?: string;
   onTheme: (theme: Theme) => void;
   onTextSize: (size: TextSize) => void;
+  onCenterMode: (mode: CenterMode) => void;
   onClose: () => void;
 }
 
@@ -24,7 +26,7 @@ const SIZES: { id: TextSize; label: string }[] = [
   { id: 'large', label: 'Large' }
 ];
 
-export function SettingsPanel({ open, theme, textSize, projectId, onTheme, onTextSize, onClose }: Props) {
+export function SettingsPanel({ open, theme, textSize, centerMode, projectId, onTheme, onTextSize, onCenterMode, onClose }: Props) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -63,6 +65,16 @@ export function SettingsPanel({ open, theme, textSize, projectId, onTheme, onTex
             ))}
           </div>
           <p className="hint">Quick toggle for close-up or across-the-room reading.</p>
+        </section>
+
+        <section className="settings-section">
+          <h3>Center view</h3>
+          <div className="segmented" role="group" aria-label="Center view">
+            <button aria-pressed={centerMode === 'tabbed'} onClick={() => onCenterMode('tabbed')}>Tabbed</button>
+            <button aria-pressed={centerMode === 'split'} onClick={() => onCenterMode('split')}>Split</button>
+            <button aria-pressed={centerMode === 'accordion'} onClick={() => onCenterMode('accordion')}>Accordion</button>
+          </div>
+          <p className="hint">Tabbed shows one panel. Split puts panels side by side. Accordion stacks them and opens on header click.</p>
         </section>
 
         <section className="settings-section">

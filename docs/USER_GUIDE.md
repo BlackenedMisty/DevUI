@@ -36,6 +36,10 @@ scripts/start-ollama-cpu.sh
 
 - **Theme** — OpenCode Dark, VS Code Dark, Desktop Light.
 - **Text size** — Small (18px), Normal (20px), Large (22px) quick toggle for sitting close or across the room.
+- **Center view** — **Tabbed**, **Split**, or **Accordion**:
+  - **Tabbed** — one center panel at a time (Document, Chat, or an agent).
+  - **Split** — panels side by side; stacks vertically on narrow screens.
+  - **Accordion** — stacked headers; click a header to expand or collapse.
 - **Git** — project selector, status, diff, commit, push. The old bottom Git panel is gone.
 
 Theme and text size are saved in the browser. The chat pane scrolls; the composer stays pinned to the bottom.
