@@ -10,5 +10,36 @@
       { "cwd": "backend", "argv": [".venv/bin/pytest", "-q"] }
     ],
     "extra_read_dirs": []
+  },
+  {
+    "project_id": "beluchis",
+    "name": "Beluchis Pizza",
+    "path": "/opt/dev/VibeCoding/Beluchis_pizza",
+    "remote": "origin",
+    "branch": "main",
+    "test_commands": [],
+    "extra_read_dirs": []
+  },
+  {
+    "project_id": "template",
+    "name": "Project template",
+    "path": "/opt/dev/Nickys_AI/template",
+    "remote": "origin",
+    "branch": "main",
+    "test_commands": [
+      { "cwd": "frontend", "argv": ["npm", "run", "build"] }
+    ],
+    "extra_read_dirs": []
+  },
+  {
+    "project_id": "client-center",
+    "name": "Client Center",
+    "path": "/opt/dev/Nickys_AI/Client_Center",
+    "remote": "origin",
+    "branch": "main",
+    "test_commands": [
+      { "cwd": ".", "argv": ["npx", "tsc", "--noEmit"] }
+    ],
+    "extra_read_dirs": []
   }
 ]

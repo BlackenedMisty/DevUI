@@ -10,6 +10,7 @@ from typing import Any
 
 from app.core.config import settings
 from app.services.audit import audit
+from app.services.context import observe_tool_call
 from app.services.gates import gates
 from app.tools import registry
 from app.tools.policy import (
@@ -123,6 +124,7 @@ async def execute(name: str, args: dict[str, Any], ctx: dict[str, Any]) -> dict[
         raise ApprovalRequired(f"{name} requires owner approval")
     if name == "git.push" and not ctx.get("owner_confirm"):
         raise ToolDenied("git push requires owner Gate E")
+    observe_tool_call(ctx.get("turn_id"), name, args)
     ws = _workspace(ctx)
     target, _ = _validate(name, args, ws)
     budget: TurnBudget | None = ctx.get("budget")
@@ -135,8 +137,17 @@ async def execute(name: str, args: dict[str, Any], ctx: dict[str, Any]) -> dict[
 
 async def _dispatch(name: str, args: dict[str, Any], ctx: dict[str, Any], ws: Workspace, target: Path | None) -> dict[str, Any]:
     if name == "file.read":
-        text = target.read_text(encoding="utf-8", errors="replace")[:65536]
-        return {"ok": True, "untrusted": True, "source": ws.relative(target), "content": wrap_untrusted(ws.relative(target), text)}
+        lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
+        total = len(lines)
+        start = max(1, int(args.get("start") or 1))
+        end = total if args.get("full") else min(total, int(args.get("end") or (start + 199)))
+        chunk = "\n".join(lines[start - 1:end])[:65536]
+        return {
+            "ok": True, "untrusted": True, "source": ws.relative(target),
+            "content": wrap_untrusted(f"{ws.relative(target)}:{start}-{end}", chunk),
+            "start": start, "end": end, "total_lines": total, "truncated": end < total,
+            "hint": "Use start/end or full=true to read the rest." if end < total else None,
+        }
     if name == "search":
         return _search(ws, str(args["query"]), args.get("glob"))
     if name == "rag.search":

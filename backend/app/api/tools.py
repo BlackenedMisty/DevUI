@@ -20,7 +20,7 @@ def _context(body: dict[str, Any]) -> dict[str, Any]:
     root = project.get("path")
     extra = project.get("extra_read_dirs", [])
     if not root: raise HTTPException(400, f"project has no path: {project_id}")
-    return {"mode": mode, "profile": body.get("profile", "default"), "project_id": project_id, "job_id": body.get("job_id"), "root": str(Path(root).resolve()), "extra_roots": extra, "owner_confirm": bool(body.get("confirm")), "budget": None}
+    return {"mode": mode, "profile": body.get("profile", "default"), "project_id": project_id, "job_id": body.get("job_id"), "turn_id": body.get("turn_id"), "root": str(Path(root).resolve()), "extra_roots": extra, "owner_confirm": bool(body.get("confirm")), "budget": None}
 
 @router.get("/api/tools")
 async def list_tools(mode: str = "PLAN"):
