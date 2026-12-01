@@ -1,0 +1,10 @@
+.env
+config/.env
+.ai/
+frontend/dist
+node_modules
+.venv
+__pycache__
+.pytest_cache
+*.pyc
+*.egg-info

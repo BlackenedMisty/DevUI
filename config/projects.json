@@ -1,0 +1,14 @@
+[
+  {
+    "project_id": "devui",
+    "name": "DevUI",
+    "path": "/opt/dev/NickyUI/DevUI",
+    "remote": "origin",
+    "branch": "main",
+    "test_commands": [
+      { "cwd": "frontend", "argv": ["npm", "test"] },
+      { "cwd": "backend", "argv": [".venv/bin/pytest", "-q"] }
+    ],
+    "extra_read_dirs": []
+  }
+]

@@ -1,0 +1,1 @@
+{ "approve_once": true, "deny_on_timeout_ms": 300000, "edit_reruns_checks": true, "no_always_allow": true, "model_cannot_approve": true }

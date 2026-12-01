@@ -1,0 +1,12 @@
+{
+  "read": { "roots": [], "extra_dirs": [] },
+  "write": { "roots": [] },
+  "exec": {
+    "patterns": ["pytest", "python", "python3", "npm", "npx", "node", "tsc", "ruff", "git", "make", "ls", "cat", "grep", "rg"],
+    "no_shell": true,
+    "scrub_env": true,
+    "timeout_ms": 120000,
+    "test_build_timeout_ms": 1800000
+  },
+  "git_push": { "controlled": true, "pipeline_requires_client_confirmed_time": true, "no_auto_push": true }
+}

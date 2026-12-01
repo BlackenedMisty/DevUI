@@ -1,0 +1,7 @@
+{
+  "default_lane": "docker-gpu",
+  "docker-gpu": { "endpoint": "http://127.0.0.1:11436", "model": "qwen3.5:4b", "max_ctx": 65536, "num_ctx": 32768, "fallback_num_ctx": 32768, "native_api": "/api/chat" },
+  "docker-cpu": { "endpoint": "http://127.0.0.1:11437", "model": "nas:5001/models/qwen3-embedding:0.6b", "max_ctx": 65536, "embedding_batch_size": 32 },
+  "nas": { "endpoint": "http://10.0.0.10:11434", "model": "nas:5001/models/gemma4-128k:e4b-it-q4_K_M", "max_ctx": 131072, "num_ctx": 131072, "timeout_seconds": 3600 },
+  "allow_pull_prefix": "nas:5001/models/"
+}

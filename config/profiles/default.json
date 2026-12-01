@@ -1,0 +1,10 @@
+{
+  "name": "default",
+  "allow": [
+    "file.read", "search", "rag.search", "skills.list", "skill.read",
+    "git.status", "git.diff",
+    "file.write", "file.patch", "file.delete", "git.reset_hard",
+    "shell.exec", "git.add", "git.commit", "git.push",
+    "delegate.ask", "job.set_phase", "job.set_request_state"
+  ]
+}

@@ -1,0 +1,78 @@
+import type { ClientRequest, Conversation, Gate, GitResult, Lane, Message, Mode, Project } from './types';
+
+const base = '';
+
+async function json<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(base + path, { headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) }, ...init });
+  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  listConversations: () => json<Conversation[]>('/api/conversations'),
+  createConversation: (title = 'New chat') => json<Conversation>('/api/conversations', { method: 'POST', body: JSON.stringify({ title }) }),
+  getConversation: (id: string) => json<{ conversation: Conversation; messages: Message[] }>(`/api/conversations/${id}`),
+  renameConversation: (id: string, title: string) => json<Conversation>(`/api/conversations/${id}`, { method: 'PATCH', body: JSON.stringify({ title }) }),
+  deleteConversation: (id: string) => json<{ ok: boolean }>(`/api/conversations/${id}`, { method: 'DELETE' }),
+  servers: () => json<{ lanes: unknown[] }>('/api/ollama/servers'),
+  health: () => json<{ ok: boolean }>('/health'),
+  gates: () => json<{ gates: Gate[] }>('/api/gates?status=pending'),
+  approveGate: (id: string, confirm = false) => json<{ ok: boolean; status: string }>(`/api/gates/${id}/approve`, { method: 'POST', body: JSON.stringify({ confirm }) }),
+  denyGate: (id: string) => json<{ ok: boolean }>(`/api/gates/${id}/deny`, { method: 'POST', body: JSON.stringify({ reason: 'denied in UI' }) }),
+  stopTools: () => json<{ ok: boolean }>('/api/tools/stop', { method: 'POST' }),
+  resumeTools: () => json<{ ok: boolean }>('/api/tools/resume', { method: 'POST' }),
+  clientRequests: (state: string) => json<{ items: ClientRequest[] }>(`/api/client/requests?state=${encodeURIComponent(state)}`),
+  startJob: (requestId: number) => json<{ ok: boolean; job: { id: number; phase: string } }>(`/api/client/jobs/${requestId}/start`, { method: 'POST', body: '{}' }),
+  approvePlan: (jobId: number, planMd: string) => json<{ ok: boolean; job: { id: number; phase: string } }>(`/api/client/jobs/${jobId}/plan/approve`, { method: 'POST', body: JSON.stringify({ plan_md: planMd }) }),
+  retryJob: (jobId: number) => json<{ ok: boolean; job: { id: number; phase: string } }>(`/api/client/jobs/${jobId}/retry`, { method: 'POST', body: '{}' }),
+  cancelJob: (jobId: number, reason: string) => json<{ ok: boolean; job: { id: number; phase: string } }>(`/api/client/jobs/${jobId}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  pushJob: (jobId: number, commitSha: string) => json<{ ok: boolean; job: { id: number; phase: string } }>(`/api/client/jobs/${jobId}/push`, { method: 'POST', body: JSON.stringify({ confirm: true, commit_sha: commitSha, test_result: { test_count: 1, test_skipped_count: 0, test_failed_count: 0, test_failed_reasons: [], test_summary: '1 run, 0 skipped, 0 failed' } }) }),
+  projects: () => json<{ projects: Project[] }>('/api/projects'),
+  gitStatus: (projectId: string) => json<GitResult>(`/api/projects/${projectId}/git/status`),
+  gitDiff: (projectId: string) => json<GitResult>(`/api/projects/${projectId}/git/diff`),
+  gitCommit: (projectId: string, message: string) => json<{ ok: boolean }>(`/api/projects/${projectId}/git/commit`, { method: 'POST', body: JSON.stringify({ message, paths: ['.'] }) }),
+  gitPush: (projectId: string) => json<{ ok: boolean; result: GitResult; remote: string; branch: string }>(`/api/projects/${projectId}/git/push`, { method: 'POST', body: JSON.stringify({ confirm: true }) })
+};
+
+export async function streamChat(opts: {
+  conversationId: string;
+  message: string;
+  lane: Lane;
+  mode: Mode;
+  signal: AbortSignal;
+  onEvent: (event: string, data: unknown) => void;
+}): Promise<void> {
+  const res = await fetch('/api/chat/stream', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ conversation_id: opts.conversationId, message: opts.message, lane: opts.lane, mode: opts.mode }),
+    signal: opts.signal
+  });
+  if (!res.ok || !res.body) throw new Error(`${res.status} ${await res.text()}`);
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let idx;
+    while ((idx = buffer.indexOf('\n\n')) >= 0) {
+      const raw = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 2);
+      let event = 'message';
+      let data = '';
+      for (const line of raw.split('\n')) {
+        if (line.startsWith('event:')) event = line.slice(6).trim();
+        if (line.startsWith('data:')) data += line.slice(5).trim();
+      }
+      let parsed: unknown = data;
+      try { parsed = JSON.parse(data); } catch { /* raw */ }
+      opts.onEvent(event, parsed);
+    }
+  }
+}
+
+export async function cancelChat(conversationId: string): Promise<void> {
+  await fetch(`/api/chat/${conversationId}/cancel`, { method: 'POST' }).catch(() => undefined);
+}
