@@ -13,7 +13,8 @@ dependencies = [
   "asyncpg>=0.29",
   "alembic>=1.13",
   "pydantic-settings>=2.4",
-  "orjson>=3.10"
+  "orjson>=3.10",
+  "numpy>=2.0"
 ]
 
 [project.optional-dependencies]

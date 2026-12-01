@@ -5,6 +5,7 @@ import { Sidebar } from './components/Sidebar';
 import { MessageView } from './components/Message';
 import { ChatInput } from './components/ChatInput';
 import { GatePanel } from './components/GatePanel';
+import { DebugDrawer } from './components/DebugDrawer';
 import { JobPanel } from './components/JobPanel';
 import { GitPanel } from './components/GitPanel';
 import './styles/tokens.css';
@@ -78,6 +79,7 @@ export default function App() {
         <GatePanel />
         <ChatInput disabled={streaming} streaming={streaming} onSend={send} onStop={stop} />
       </main>
+      <DebugDrawer />
     </div>
   );
 }

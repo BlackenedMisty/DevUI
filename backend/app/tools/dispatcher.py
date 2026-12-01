@@ -151,15 +151,21 @@ async def _dispatch(name: str, args: dict[str, Any], ctx: dict[str, Any], ws: Wo
     if name == "search":
         return _search(ws, str(args["query"]), args.get("glob"))
     if name == "rag.search":
-        return {"ok": True, "untrusted": True, "hits": [], "note": "RAG index is Phase 8"}
+        from app.services import rag
+        result = await rag.search(str(ctx.get("project_id", "")), str(args["query"]), args.get("top_k"))
+        return {**result, "untrusted": True}
+    if name == "rag.index":
+        from app.services import rag
+        result = await rag.index_project(str(ctx.get("project_id", "")), bool(args.get("force")))
+        return {**result, "untrusted": False}
     if name == "skills.list":
-        root = Path(settings.config_dir) / "skills"
-        items = [p.parent.name for p in root.glob("*/SKILL.md")] if root.exists() else []
-        return {"ok": True, "skills": items}
+        from app.services import skills
+        return {"ok": True, "untrusted": True, "skills": skills.list_skills()}
     if name == "skill.read":
-        path = Path(settings.config_dir) / "skills" / str(args["name"]) / "SKILL.md"
-        if not path.exists(): return {"ok": False, "error": "skill not found"}
-        return {"ok": True, "untrusted": True, "content": wrap_untrusted(str(path), path.read_text(encoding="utf-8"))}
+        from app.services import skills
+        item = skills.read_skill(str(args["name"]))
+        if not item: return {"ok": False, "error": "skill not found"}
+        return {"ok": True, "untrusted": True, "content": wrap_untrusted(item["path"], item["content"])}
     if name == "git.status":
         return await _run_command(["git", "status", "--short"], ws.root, 60)
     if name == "git.diff":
@@ -184,7 +190,8 @@ async def _dispatch(name: str, args: dict[str, Any], ctx: dict[str, Any], ws: Wo
     if name == "git.reset_hard":
         return await _run_command(["git", "reset", "--hard"], ws.root, 120)
     if name == "delegate.ask":
-        return {"ok": False, "error": "delegate.ask is Phase 10"}
+        from app.services import subagents
+        return await subagents.ask(str(args["prompt"]), str(args.get("lane", "nas")), args.get("model"))
     if name == "job.set_phase":
         from app.services import cc_job_store
         return await cc_job_store.set_job_phase(int(args["job_id"]), str(args["phase"]), plan_md=args.get("plan_md"), commit_sha=args.get("commit_sha"), test_result=args.get("test_result"))

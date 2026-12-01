@@ -1,17 +1,16 @@
 # Current State
 
-DevUI Phase 1–7. P8+ not built.
+DevUI Phase 1–7 complete; P8–P11 implemented/partial.
 
-- Frontend React+TS+Vite, Geist, PLAN/BUILD, lanes, streaming, stop, regenerate, edit, copy, markdown, conversations, rename, hard delete, pending gate approval panel, client job panel, **Git panel**.
-- Backend FastAPI `/health`, conversations, chat SSE native Ollama `/api/chat`, cancel, `/api/embed`, ollama servers/pull, system, config, CC job-store helpers.
-- **Tool harness P5:** registry + dispatcher, PLAN/BUILD exposure, profiles, allowlist JSON, path containment, secret denylist, write diff previews, execFile-only commands, budgets, audit `args_hash`, owner gates with timeout-deny, stop/resume, gate API + UI panel.
-- **Standalone Git:** `config/projects.json` projects `devui`, `beluchis`, `template`, `client-center`; `/api/projects`, git status/diff/commit/push; real `git push` through the harness. `devui` origin is local staging; replace with GitHub when ready.
-- **CC integration P6:** `public.requests.state`, `public.jobs`, `public.client_environments`, communications fields, `cc_job_store`, `/api/client/*`, `/api/developer/*`, Client Center request intake/sync/approve/reply UI.
-- **Context control P7:** project briefs, symbol/file maps, per-job state, loop detector, read-before-dump ranges, brief injection into chat, `/api/context/*`, `/api/jobs/{id}/state`.
-- Gate tests: 20 backend tests pass, including context, loop detector, read-before-dump.
-- Postgres same `client-center-postgres`, `client_center`, `devui` schema. Alembic `0001_devui`. `config/.env` loaded by `run.sh`.
-- `docker-gpu`: `qwen3.5:4b`, 32k default.
-- `docker-cpu`: `OLLAMA_MAX_LOADED_MODELS=3`; qwen embeddings + small models.
-- NAS: `gemma4-128k`; `OLLAMA_MAX_LOADED_MODELS=2`; two models loaded simultaneously verified.
+- Frontend React+TS+Vite, Geist, PLAN/BUILD, lanes, streaming, stop, regenerate, edit, copy, markdown, conversations, rename, hard delete, gate panel, job panel, Git panel, debug drawer.
+- Backend FastAPI `/health`, conversations, chat SSE native Ollama `/api/chat`, cancel, `/api/embed`, ollama servers/pull, system, metrics, config, CC job-store helpers.
+- **P5 tool harness:** registry, dispatcher, profiles, allowlist, path containment, secret denylist, write diff, execFile-only, budgets, audit, gates, stop/resume, gate UI. 24 backend tests pass.
+- **P6 Client Center:** minimal CC schema, request/job state, `/api/client/*`, `/api/developer/*`, request intake/sync/approve/reply, CC request UI.
+- **P7 context:** project briefs, symbol/file maps, job-state files, loop detector, read-before-dump, brief injection, `/api/context/*`.
+- **P8 RAG:** per-project vector index (`vectors.npy`, `chunks.jsonl`, `meta.json`), CPU qwen embeddings, incremental hash check, hot/cold cache, `/api/rag/index|search|status`, `rag.search`/`rag.index` tools. Real full index is CPU-heavy; synthetic test passes.
+- **P9 skills:** `config/skills.json`, `SKILL.md` loader, list/read/search, `/api/skills`, `/api/skills/{id}`, `/api/skills/search`, `skills.list`/`skill.read` tools, sample `devui` skill.
+- **P10 subagents:** READ-only NAS/CPU lanes, 60-minute NAS timeout, untrusted output, `delegate.ask` tool.
+- **P11:** lane status + metrics debug drawer, pull-model panel, backup script, restore test (6 tables), docs.
+- Postgres `client-center-postgres`, `client_center`, `devui` schema. `config/.env` loaded by `run.sh`.
+- `docker-gpu`: `qwen3.5:4b`, 32k. `docker-cpu`: 3 models + qwen embeddings. NAS: 2 models.
 - No security until app protected. No `devui_writer`. No `insert_work_log`.
-- Verified: frontend typecheck/test/build; backend 20 tests; `/health` all lanes + DB; GPU/NAS streaming; CPU embeddings; 3 CPU models; CC E2E sync/approve/reply.

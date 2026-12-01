@@ -1,1 +1,1 @@
-{ "chunk_chars": 1200, "overlap": 200, "top_k": 4, "embedding_model": "nas:5001/models/qwen3-embedding:0.6b", "ignore": [".env*", "*.pem", "*.key", "id_*", ".git", "node_modules", "dist", ".venv"] }
+{ "chunk_chars": 1200, "overlap": 200, "top_k": 4, "embedding_model": "nas:5001/models/qwen3-embedding:0.6b", "ignore": [".env*", "*.pem", "*.key", "id_*", ".git", "node_modules", "dist", ".venv", ".next", ".pytest_cache", "package-lock.json", "*.lock", "__pycache__"] }

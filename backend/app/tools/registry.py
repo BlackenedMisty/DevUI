@@ -15,6 +15,7 @@ TOOL_SPECS: dict[str, dict[str, Any]] = {
     "file.read": {"risk": READ, "description": "Read a file inside the active project.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "start": {"type": "integer"}, "end": {"type": "integer"}}, "required": ["path"]}},
     "search": {"risk": READ, "description": "Search text in the active project.", "parameters": {"type": "object", "properties": {"query": {"type": "string"}, "glob": {"type": "string"}}, "required": ["query"]}},
     "rag.search": {"risk": READ, "description": "Search the project RAG index.", "parameters": {"type": "object", "properties": {"query": {"type": "string"}, "top_k": {"type": "integer"}}, "required": ["query"]}},
+    "rag.index": {"risk": WRITE, "description": "Build or refresh the project RAG index.", "parameters": {"type": "object", "properties": {"force": {"type": "boolean"}}}},
     "skills.list": {"risk": READ, "description": "List DevUI skills.", "parameters": {"type": "object", "properties": {}}},
     "skill.read": {"risk": READ, "description": "Read a DevUI skill.", "parameters": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}},
     "git.status": {"risk": READ, "description": "Show git status.", "parameters": {"type": "object", "properties": {}}},
