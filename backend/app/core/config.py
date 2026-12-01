@@ -1,7 +1,12 @@
+from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+BASE_DIR = Path(__file__).resolve().parents[3]
+CONFIG_DIR = BASE_DIR / "config"
+DATA_DIR = Path.home() / ".local" / "share" / "devui"
+
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=("/opt/dev/NickyUI/DevUI/config/.env", ".env"), env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(env_file=(str(CONFIG_DIR / ".env"), ".env"), env_file_encoding="utf-8", extra="ignore")
     app_env: str = "development"
     database_url: str = "postgresql://blackmist@127.0.0.1:5445/client_center"
     client_center_database_url: str | None = None
@@ -17,9 +22,9 @@ class Settings(BaseSettings):
     embedding_batch_size: int = 32
     nas_timeout_seconds: int = 3600
     request_timeout_seconds: int = 120
-    data_dir: str = "/home/admin/.local/share/devui"
-    audit_path: str = "/home/admin/.local/share/devui/logs/audit.jsonl"
-    config_dir: str = "/opt/dev/NickyUI/DevUI/config"
+    data_dir: str = str(DATA_DIR)
+    audit_path: str = str(DATA_DIR / "logs" / "audit.jsonl")
+    config_dir: str = str(CONFIG_DIR)
     allow_pull_prefix: str = "nas:5001/models/"
 
 settings = Settings()

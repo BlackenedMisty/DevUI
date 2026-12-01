@@ -2,7 +2,7 @@
   {
     "project_id": "devui",
     "name": "DevUI",
-    "path": "/opt/dev/NickyUI/DevUI",
+    "path": "/opt/dev/Nickys_AI/DevUI",
     "remote": "origin",
     "branch": "main",
     "test_commands": [
