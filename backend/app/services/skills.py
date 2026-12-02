@@ -15,7 +15,18 @@ def _roots() -> list[Path]:
         roots = data.get("skills", [])
     except (OSError, json.JSONDecodeError):
         roots = []
-    return [Path(root) for root in roots]
+    # Shared capability roots (read-only) are always available.
+    for raw in (settings.always_read_dirs or "").split(","):
+        base = Path(raw).expanduser()
+        if not base.is_dir():
+            continue
+        roots.extend([base, base / "skills", base / "agents", base / "tools"])
+    resolved: list[Path] = []
+    for root in roots:
+        path = Path(root).expanduser()
+        if path.is_dir() and path not in resolved:
+            resolved.append(path)
+    return resolved
 
 
 def list_skills() -> list[dict[str, Any]]:

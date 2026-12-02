@@ -1,4 +1,4 @@
-import type { AgentJob, ClientRequest, Conversation, Gate, GitResult, Lane, LoadResult, Message, Mode, ModelInfo, ModelStatus, Project, Skill } from './types';
+import type { AgentJob, ClientRequest, Conversation, Gate, GitResult, Lane, LoadResult, Message, Mode, ModelInfo, ModelStatus, NoteFile, Project, ProjectFile, SessionRecord, Skill } from './types';
 
 const base = '';
 
@@ -25,7 +25,21 @@ export const api = {
   skills: () => json<{ skills: Skill[] }>('/api/skills'),
   agents: () => json<{ jobs: AgentJob[] }>('/api/agents'),
   loadAgent: (data: { model_id: string; context_size?: number | null; keep_alive?: string }) => json<LoadResult>('/api/agents/load', { method: 'POST', body: JSON.stringify(data) }),
+  unloadAgent: (modelId: string) => json<{ ok: boolean; error?: string }>('/api/agents/unload', { method: 'POST', body: JSON.stringify({ model_id: modelId }) }),
   cancelAgent: (id: string) => json<{ ok: boolean }>(`/api/agents/${id}/cancel`, { method: 'POST' }),
+  sessionsLast: () => json<{ session: SessionRecord | null }>('/api/sessions/last'),
+  getSession: (id: string) => json<SessionRecord>(`/api/sessions/${id}`),
+  createSession: (data: { project_id: string; mode: string; panels?: unknown[]; per_model?: unknown[]; layout?: unknown; stage?: string; notes_path?: string }) => json<SessionRecord>('/api/sessions', { method: 'POST', body: JSON.stringify(data) }),
+  updateSession: (id: string, data: Record<string, unknown>) => json<SessionRecord>(`/api/sessions/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  leaveSession: (id: string) => json<SessionRecord>(`/api/sessions/${id}/leave`, { method: 'POST', body: '{}' }),
+  doneSession: (id: string) => json<SessionRecord>(`/api/sessions/${id}/done`, { method: 'POST', body: '{}' }),
+  heartbeatSession: (id: string) => json<SessionRecord>(`/api/sessions/${id}/heartbeat`, { method: 'POST', body: '{}' }),
+  notes: (projectId: string) => json<{ notes: NoteFile[] }>(`/api/projects/${projectId}/notes`),
+  readNote: (projectId: string, name: string) => json<{ name: string; content: string }>(`/api/projects/${projectId}/notes/${encodeURIComponent(name)}`),
+  writeNote: (projectId: string, name: string, content: string) => json<{ name: string; size: number }>(`/api/projects/${projectId}/notes/${encodeURIComponent(name)}`, { method: 'PUT', body: JSON.stringify({ content }) }),
+  projectFiles: (projectId: string, q = '') => json<{ files: ProjectFile[]; root: string }>(`/api/projects/${projectId}/files?q=${encodeURIComponent(q)}`),
+  readProjectFile: (projectId: string, path: string) => json<{ path: string; content: string }>(`/api/projects/${projectId}/file?path=${encodeURIComponent(path)}`),
+  ragSearch: (projectId: string, query: string, topK = 4) => json<{ hits: { path: string; score: number; text: string }[] }>('/api/rag/search', { method: 'POST', body: JSON.stringify({ project_id: projectId, query, top_k: topK }) }),
   health: () => json<{ ok: boolean }>('/health'),
   gates: () => json<{ gates: Gate[] }>('/api/gates?status=pending'),
   approveGate: (id: string, confirm = false) => json<{ ok: boolean; status: string }>(`/api/gates/${id}/approve`, { method: 'POST', body: JSON.stringify({ confirm }) }),
@@ -33,6 +47,7 @@ export const api = {
   stopTools: () => json<{ ok: boolean }>('/api/tools/stop', { method: 'POST' }),
   resumeTools: () => json<{ ok: boolean }>('/api/tools/resume', { method: 'POST' }),
   clientRequests: (state: string) => json<{ items: ClientRequest[] }>(`/api/client/requests?state=${encodeURIComponent(state)}`),
+  notifyDone: (data: { project_id: string; summary?: string; session_id?: string }) => json<{ ok: boolean; error?: string; communication_id?: number; client_id?: number }>('/api/client/notify-done', { method: 'POST', body: JSON.stringify(data) }),
   startJob: (requestId: number) => json<{ ok: boolean; job: { id: number; phase: string } }>(`/api/client/jobs/${requestId}/start`, { method: 'POST', body: '{}' }),
   approvePlan: (jobId: number, planMd: string) => json<{ ok: boolean; job: { id: number; phase: string } }>(`/api/client/jobs/${jobId}/plan/approve`, { method: 'POST', body: JSON.stringify({ plan_md: planMd }) }),
   retryJob: (jobId: number) => json<{ ok: boolean; job: { id: number; phase: string } }>(`/api/client/jobs/${jobId}/retry`, { method: 'POST', body: '{}' }),

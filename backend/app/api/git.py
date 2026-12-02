@@ -1,6 +1,8 @@
 from __future__ import annotations
+import asyncio
 import json
 import re
+import time
 from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from app.core.config import settings
@@ -24,8 +26,18 @@ def _project(project_id: str) -> dict:
     if not Path(item.get("path", "")).is_dir(): raise HTTPException(400, "project path missing")
     return item
 
+def _always_roots() -> list[str]:
+    roots = []
+    for raw in (settings.always_read_dirs or "").split(","):
+        path = Path(raw).expanduser()
+        if path.is_dir():
+            roots.append(str(path))
+    return roots
+
+
 def _ctx(project: dict) -> dict:
-    return {"mode": "BUILD", "profile": "default", "project_id": project["project_id"], "job_id": None, "root": project["path"], "extra_roots": project.get("extra_read_dirs", []), "owner_confirm": True, "approved": True, "budget": None}
+    extra = list(project.get("extra_read_dirs", [])) + _always_roots()
+    return {"mode": "BUILD", "profile": "default", "project_id": project["project_id"], "job_id": None, "root": project["path"], "extra_roots": extra, "owner_confirm": True, "approved": True, "budget": None}
 
 @router.get("")
 async def projects():
@@ -81,6 +93,18 @@ async def commit(project_id: str, body: dict):
     result = await dispatcher.execute("git.commit", {"message": message}, ctx)
     return {"ok": bool(result.get("ok")), "add": add, "commit": result}
 
+async def _git(root: str, *args: str) -> str:
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "git", "-C", root, *args,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
+        )
+        out, _ = await asyncio.wait_for(proc.communicate(), timeout=15)
+        return out.decode(errors="replace").strip() if out else ""
+    except Exception:
+        return ""
+
+
 @router.post("/{project_id}/git/push")
 async def push(project_id: str, body: dict):
     if not body.get("confirm"): raise HTTPException(409, "owner confirm=true required")
@@ -89,4 +113,14 @@ async def push(project_id: str, body: dict):
     ctx = _ctx(project)
     ctx["owner_confirm"] = True
     result = await dispatcher.execute("git.push", args, ctx)
+    if result.get("ok"):
+        items = _projects()
+        sha = await _git(project["path"], "rev-parse", "HEAD")
+        for item in items:
+            if item.get("project_id") == project_id:
+                item["last_push_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                item["last_commit"] = sha
+                item["last_branch"] = args["branch"]
+                item["last_remote"] = args["remote"]
+        _write_projects(items)
     return {"ok": bool(result.get("ok")), "result": result, "remote": args["remote"], "branch": args["branch"]}

@@ -1,4 +1,5 @@
 from __future__ import annotations
+import asyncio
 import json
 
 import httpx
@@ -58,6 +59,51 @@ async def load_agent(body: dict):
                 "model": resolved["model"], "context_size": context_size, "keep_alive": keep_alive}
     except Exception as exc:
         return {"ok": False, "error": str(exc)[:300], "lane": lane_name}
+
+
+@router.post("/api/agents/unload")
+async def unload_agent(body: dict):
+    """Ask the lane to release a model (keep_alive=0)."""
+    model_id = str(body.get("model_id", ""))
+    resolved = models.resolve(model_id)
+    if not resolved:
+        raise HTTPException(400, f"unknown model: {model_id}")
+    lane_name = resolved["lane"]
+    cfg = lane(lane_name)
+    endpoint = cfg["endpoint"].rstrip("/")
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=10.0)) as client:
+            response = await client.post(endpoint + "/api/generate", json={"model": resolved["model"], "keep_alive": 0})
+        if response.status_code >= 400:
+            return {"ok": False, "error": f"HTTP {response.status_code}: {response.text[:300]}", "lane": lane_name}
+        return {"ok": True, "model_id": model_id, "lane": lane_name, "model": resolved["model"]}
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)[:300], "lane": lane_name}
+
+
+@router.get("/api/agents/{job_id}/stream")
+async def reattach_agent(job_id: str):
+    """Replay a job's current content and then poll until it stops."""
+    job = agent_jobs.get(job_id)
+    if not job:
+        raise HTTPException(404, "agent job not found")
+
+    async def generate():
+        yield _sse("start", {"job_id": job.id, "model_id": job.model_id, "label": job.label, "lane": job.lane, "reattach": True})
+        sent = 0
+        for _ in range(3600):
+            content = job.content
+            if len(content) > sent:
+                yield _sse("token", {"token": content[sent:]})
+                sent = len(content)
+            if job.status != "running":
+                event = "done" if job.status == "complete" else "error" if job.status == "error" else "cancel"
+                yield _sse(event, {"job_id": job.id, "content": job.content, "message": job.error or "", "status": job.status})
+                return
+            await asyncio.sleep(0.4)
+        yield _sse("error", {"job_id": job.id, "message": "reattach timeout"})
+
+    return StreamingResponse(generate(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @router.post("/api/agents/stream")

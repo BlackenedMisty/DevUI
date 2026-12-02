@@ -1,11 +1,16 @@
-import type { AgentTab } from '../lib/types';
+interface DocAgent {
+  key: string;
+  label: string;
+  content: string;
+  status: string;
+}
 
 interface Props {
   doc: string;
   onDoc: (value: string) => void;
   split: boolean;
   onSplit: (value: boolean) => void;
-  agents: AgentTab[];
+  agents: DocAgent[];
   activeAgentKey?: string;
   projectName?: string;
   onOpenTab: (key: string) => void;
@@ -13,7 +18,7 @@ interface Props {
   onSendToComposer: () => void;
 }
 
-function AgentColumn({ agent, onOpen, onAppend }: { agent?: AgentTab; onOpen?: () => void; onAppend?: () => void }) {
+function AgentColumn({ agent, onOpen, onAppend }: { agent?: DocAgent; onOpen?: () => void; onAppend?: () => void }) {
   if (!agent) {
     return (
       <aside className="doc-col doc-col--empty" aria-label="Agent output">

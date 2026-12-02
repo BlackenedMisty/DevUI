@@ -21,78 +21,108 @@ scripts/start-ollama-gpu.sh
 scripts/start-ollama-cpu.sh
 ```
 
-## Main screen
+## Landing page
 
-- **Left sidebar** — conversations, new chat, rename, hard delete. Collapse with **☰**; reopen with **☰** in the toolbar.
-- **Center tabs** — **Document**, **Chat**, and one tab per loaded agent.
-- **Settings** — theme, text size, and Git. Open from **⚙** in the toolbar or **⚙ Settings** in the sidebar.
-- **Project picker** — one project at a time; new chats bind to it for briefs, RAG and tools.
-- **Composer** — the only place that sends to a model, with a **Send to** selector.
-- **Approvals** — pending gates; approve/deny with preview.
-- **Clients jobs** — approved Client Center requests; start, approve plan, push, retry, cancel.
-- **Debug** — lanes, last metrics, pull-model panel.
+The app opens on the landing page:
+
+1. **Continue last session?** appears when the server has an active or left session. It shows the project, mode, models and whether they are still loaded.
+   - **Resume** restores the room; tick **Re-warm** first if models are no longer loaded.
+2. **New session**:
+   - **Project** — chosen once and locked until **Leave** or **Done**.
+   - **Mode** — **Interactive** or **Briefing**.
+   - **Models** — **＋ Add model** for each model. Set its context, role, skills, tools, reply length and placement.
+   - **Load project** warms every chosen model on its lane and builds the room.
+
+The project is only selected here. To change projects, press **Leave** or **Done** and return to the landing page.
+
+## Top menu bar
+
+- **Load model** — add another model to the current room.
+- **PLAN / BUILD / REVIEW** — owner-only gate mode for the resident chat.
+- **Settings** — theme, text size, center layout and Git.
+- **Reset UI** — restores default widths, center layout and panel state.
+- **Leave** — save the session, stop the room, return to landing. It can be resumed.
+- **Done** — save, mark the session completed, notify the linked Client Center client (if one exists), return to landing.
+
+## Interactive mode
+
+- One model per panel. Models never share a panel.
+- The **left** and **right** slots are slidable: collapse, drag-resize, or drag a panel header to another slot.
+- **Default placement**: first model → left, second → right, then center. If a requested slot is occupied or its chat is running, the next free slot is used.
+- **Center** follows the layout chosen in **Settings → Center view**: Tabbed, Split, or Accordion.
+- Panel header controls:
+  - **View** selector: **Chat**, **Conversations**, **Project files**, **Model settings**.
+  - **Stop** — cancel the current thought and clear queued messages.
+  - **Swap** — load a different model in that slot.
+  - **×** — unload the model from its lane and close the panel.
+- Conversations live in the left slot when no model is placed there.
+
+## Briefing mode
+
+- Models share one chat room and interact.
+- **Left panel** — per-model status, turn count, **∞** for unlimited, and **Start / Stop**.
+- **Center** — the shared briefing chat. Send the first message or topic.
+- **Right panel** — shared notes, saved to `notes/briefing.md` in the project. **Append transcript** copies the chat into the notes.
+- Each model config has a role/system prompt, reply word target, **turns**, **colour** (text or name), skills and tools.
+- **Introductions do not count as turns.**
+- **Turn mode**:
+  - **Free** — round robin, then your turn.
+  - **Reset** — models keep talking while turns remain; your message resets the turns.
+- **Stop** sets every turn count to 0 and waits for you. Sending a message resets the turns.
+- Notes auto-save to the project; **Save now** forces a write.
+
+## Adding a model
+
+1. Press **＋ Load model**.
+2. Pick a model, then **Use**.
+3. Configure:
+   - **Context size** — defaults to the model's `num_ctx`.
+   - **System prompt / role**.
+   - **Placement** (Interactive): Auto, Left, Right, Center, or All slots.
+   - **Turn count** (Briefing): blank = unlimited.
+   - **Reply length (words)** — the model keeps its token budget but rewrites to fit the word target.
+   - **Text colour** (Briefing) and **colour target** — text (default) or name.
+   - **Skills** — OpenCode-style skills from `/api/skills`.
+   - **Tools** — RAG knowledge, project files, web browser, git status.
+4. **Load** warms the model on its lane (`POST /api/agents/load`).
+
+Occupied or running slots are skipped and the model goes to the next free slot.
+
+## Chat, queue, stop and unload
+
+- Each panel has its own composer.
+- If the model is busy, **Queue** stores your message and sends it when the model is free.
+- **Stop** interrupts the current thought, clears the queue, and waits for you.
+- **× Unload** frees the model from the lane so another model can take the slot.
+- The resident **Chat** panel has its own model selector and uses the top-bar gate mode.
+
+## Shared document
+
+The center **Document** panel is a single-project scratchpad:
+
+- Write plans, questions and decisions in the editor.
+- **Split agents** shows loaded agents either side of the document.
+- **Append to doc** pulls an agent's answer into the document.
+- **Copy** copies the doc; **To composer** loads it into the resident chat composer.
+- **Start build** switches to `BUILD` and puts the document into the resident chat composer.
+
+The document is saved in the browser.
+
+## Notes
+
+- Notes live in the selected project on the server, under `notes/`.
+- **Interactive**: each model auto-writes its own file, e.g. `notes/gemma-3-1b.md`.
+- **Briefing**: one shared `notes/briefing.md` that you can edit, append to, or replace.
+- On a commit/push the notes travel with the project. On push, project metadata (last commit, branch, remote, push time) is updated in `config/projects.json`.
 
 ## Settings
 
 - **Theme** — OpenCode Dark, VS Code Dark, Desktop Light.
-- **Text size** — Small (18px), Normal (20px), Large (22px) quick toggle for sitting close or across the room.
-- **Center view** — **Tabbed**, **Split**, or **Accordion**:
-  - **Tabbed** — one center panel at a time (Document, Chat, or an agent).
-  - **Split** — panels side by side; stacks vertically on narrow screens.
-  - **Accordion** — stacked headers; click a header to expand or collapse.
-- **Git** — project selector, status, diff, commit, push. The old bottom Git panel is gone.
+- **Text size** — Small (18px), Normal (20px), Large (22px).
+- **Center view** — **Tabbed**, **Split**, or **Accordion** for the center area.
+- **Git** — project selector, status, diff, commit, push.
 
-Theme and text size are saved in the browser. The chat pane scrolls; the composer stays pinned to the bottom.
-
-## Agents sidebar
-
-The collapsible right sidebar contains:
-
-- **Mode** — `PLAN` → `BUILD` → `REVIEW` (owner switches mode; the model cannot).
-- **Resident chat model** — the model used by the **Chat** tab. Picking one moves the lane automatically.
-- **Loaded agents** — each loaded model with status, interaction mode and context size.
-- **＋ Add model** — pick a model, press **Use**, confirm settings, then **Load**.
-
-Green dot = model loaded/running. Grey = lane up but model idle. Red = lane down.
-
-### Add and load an agent
-
-1. Pick the model in the sidebar **Resident chat model** selector.
-2. Press **＋ Add selected model**. The configure page opens for that model directly.
-3. Set:
-   - **Context size** — defaults to the model's `num_ctx`.
-   - **System prompt** — blank uses the READ-only agent default.
-   - **Skills** — optional, from `/api/skills`.
-   - **Interaction** — interactive session or prompt → reply.
-4. **Load** sends a warm request to the model's lane (`POST /api/agents/load`) and opens its tab.
-
-**Back** lets you choose a different model instead.
-
-Each loaded agent keeps its config and gets a tab in the center. Unload with **×**.
-
-`REVIEW` is read-only like `PLAN` but without job writes.
-
-## Chat and sending
-
-The composer at the bottom is the only send interface:
-
-1. Pick a target in **Send to** — the resident chat or a loaded agent.
-2. Type and press Enter, or **Send**.
-3. Resident targets stream into **Chat**; agent targets stream into that agent's tab.
-
-**Stop** cancels the selected target (chat or agent). Conversations are hard-deleted with confirmation.
-
-## Shared document
-
-The **Document** tab is a single-project scratchpad:
-
-- Write plans, questions and decisions in the middle editor.
-- **Split agents** shows loaded agents either side of the document.
-- **Append to doc** pulls an agent's answer into the document.
-- **Copy** copies the doc; **To composer** loads it into the composer.
-- **Start build** switches to `BUILD`, sets the target to the resident chat, and drops the document into the composer.
-
-The document is saved in the browser.
+Theme, text size and center layout are saved in the browser. The chat pane scrolls; composers stay pinned.
 
 ## Approvals
 

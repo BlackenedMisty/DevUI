@@ -9,13 +9,11 @@ vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
   return new Response(JSON.stringify({}), { status: 200 });
 }));
 
-it('renders DevUI shell with PLAN/BUILD and lanes', async () => {
+it('renders the landing page with both room modes', async () => {
   render(<App />);
   expect((await screen.findAllByText('DevUI')).length).toBeGreaterThan(0);
-  expect(screen.getAllByRole('button', { name: 'PLAN' }).length).toBeGreaterThan(0);
-  expect(screen.getAllByRole('button', { name: 'BUILD' }).length).toBeGreaterThan(0);
-  expect(screen.getAllByRole('button', { name: 'REVIEW' }).length).toBeGreaterThan(0);
-  expect(screen.getByLabelText('Resident model')).toBeTruthy();
-  expect(screen.getByLabelText('Send to')).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Document' })).toBeTruthy();
+  expect(screen.getByText('New session')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Interactive' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Briefing' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '＋ Add model' })).toBeTruthy();
 });

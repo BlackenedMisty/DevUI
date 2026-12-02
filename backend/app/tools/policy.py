@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 SECRET_NAMES = re.compile(r"(^\.env($|\.)|\.pem$|\.key$|^id_[a-z0-9]+$)", re.IGNORECASE)
-IGNORE_DIRS = {".git", "node_modules", "dist", ".venv", "__pycache__", ".ai"}
+IGNORE_DIRS = {".git", "node_modules", "dist", ".venv", "__pycache__", ".ai", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".turbo", ".next", ".cache"}
 MAX_WRITE_BYTES = 256 * 1024
 MAX_COMMAND_BYTES = 2048
 MAX_SEARCH_RESULTS = 50

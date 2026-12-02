@@ -1,0 +1,169 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ModelConfigPanel } from './ModelConfigPanel';
+import type { AppMode, ModelStatus, PanelConfigInput, Project, QueueMode, SessionRecord } from '../lib/types';
+
+interface StartArgs {
+  projectId: string;
+  mode: AppMode;
+  configs: PanelConfigInput[];
+  queueMode: QueueMode;
+  rewarm: boolean;
+}
+
+interface Props {
+  projects: Project[];
+  status: ModelStatus[];
+  last: SessionRecord | null;
+  busy: boolean;
+  onResume: (session: SessionRecord, rewarm: boolean) => Promise<{ ok: boolean; error?: string }>;
+  onStart: (args: StartArgs) => Promise<{ ok: boolean; error?: string }>;
+}
+
+export function LandingPage({ projects, status, last, busy, onResume, onStart }: Props) {
+  const [projectId, setProjectId] = useState(projects[0]?.project_id ?? '');
+  const [mode, setMode] = useState<AppMode>('interactive');
+  const [configs, setConfigs] = useState<PanelConfigInput[]>([]);
+  const [queueMode, setQueueMode] = useState<QueueMode>('free');
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState('');
+  const [rewarm, setRewarm] = useState(true);
+
+  useEffect(() => {
+    if (!projectId && projects[0]) setProjectId(projects[0].project_id);
+  }, [projects, projectId]);
+
+  const loadedById = useMemo(() => new Map(status.map(item => [item.id, item.loaded])), [status]);
+  const projectName = (id: string) => projects.find(p => p.project_id === id)?.name ?? id;
+  const lastMissing = last ? last.panels.filter(panel => !loadedById.get(panel.modelId)).length : 0;
+
+  function addConfig(config: PanelConfigInput) {
+    setConfigs(current => [...current, { ...config, slot: mode === 'briefing' ? 'center' : config.slot }]);
+  }
+
+  function removeConfig(index: number) {
+    setConfigs(current => current.filter((_, i) => i !== index));
+  }
+
+  async function start() {
+    setError('');
+    if (!projectId) { setError('Choose a project first.'); return; }
+    if (configs.length === 0) { setError('Add at least one model.'); return; }
+    const result = await onStart({ projectId, mode, configs, queueMode, rewarm: true });
+    if (!result.ok) setError(result.error || 'Could not start that session.');
+  }
+
+  async function resume() {
+    if (!last) return;
+    setError('');
+    const result = await onResume(last, lastMissing > 0 ? rewarm : false);
+    if (!result.ok) setError(result.error || 'Could not resume that session.');
+  }
+
+  return (
+    <div className="landing">
+      <header className="landing__head">
+        <div>
+          <div className="brand brand--lg">DevUI</div>
+          <p className="muted">Choose a project once, choose how the room works, then load.</p>
+        </div>
+        <span className="chip">Local · closed LAN</span>
+      </header>
+
+      {last && (
+        <section className="landing__card landing__card--resume" aria-label="Continue last session">
+          <div className="landing__card-head">
+            <div>
+              <h2>Continue last session?</h2>
+              <p className="muted">
+                {projectName(last.project_id)} · {last.mode} · {last.panels.length} model{last.panels.length === 1 ? '' : 's'} · {last.status}
+              </p>
+            </div>
+            <span className={`chip ${lastMissing ? 'chip--warn' : ''}`}>{lastMissing ? `${lastMissing} not loaded` : 'models ready'}</span>
+          </div>
+          <p className="landing__models">{last.panels.map(panel => panel.label).join(' · ') || 'No panels saved'}</p>
+          {lastMissing > 0 && (
+            <label className="check">
+              <input type="checkbox" checked={rewarm} onChange={e => setRewarm(e.target.checked)} />
+              Re-warm the {lastMissing} model{lastMissing === 1 ? '' : 's'} that are no longer loaded
+            </label>
+          )}
+          <div className="landing__actions">
+            <button className="btn btn--primary" onClick={resume} disabled={busy}>{busy ? 'Opening…' : lastMissing && rewarm ? 'Re-warm & resume' : 'Resume'}</button>
+            <button className="btn" onClick={() => { setProjectId(last.project_id); setMode(last.mode); }}>Start over</button>
+          </div>
+        </section>
+      )}
+
+      <section className="landing__card" aria-label="New session">
+        <h2>New session</h2>
+        <div className="landing__row">
+          <label className="config-field">
+            <span>Project — selected once</span>
+            <select value={projectId} onChange={e => setProjectId(e.target.value)}>
+              {projects.map(project => <option key={project.project_id} value={project.project_id}>{project.name}</option>)}
+            </select>
+            <small>Locked until you press Leave or Done.</small>
+          </label>
+          <div className="config-field">
+            <span>Mode</span>
+            <div className="segmented" role="group" aria-label="Room mode">
+              <button aria-pressed={mode === 'interactive'} onClick={() => setMode('interactive')}>Interactive</button>
+              <button aria-pressed={mode === 'briefing'} onClick={() => setMode('briefing')}>Briefing</button>
+            </div>
+          </div>
+        </div>
+
+        <p className="hint">
+          {mode === 'interactive'
+            ? 'Model chat panels on the left and right, shared editor in the centre.'
+            : 'Models share one chat room, introduce themselves, then take turns on your topic.'}
+        </p>
+
+        {mode === 'briefing' && (
+          <label className="config-field landing__queue">
+            <span>Turn mode</span>
+            <select value={queueMode} onChange={e => setQueueMode(e.target.value as QueueMode)}>
+              <option value="free">Free — round robin, then my turn</option>
+              <option value="reset">Reset — models keep talking, my message resets turns</option>
+            </select>
+          </label>
+        )}
+
+        <div className="landing__models-head">
+          <h3>Models</h3>
+          <button className="btn" onClick={() => setAdding(true)}>＋ Add model</button>
+        </div>
+        {configs.length === 0 && <p className="muted">No models yet. Add one to choose its slot and settings.</p>}
+        <div className="landing__model-list">
+          {configs.map((config, index) => (
+            <div key={`${config.modelId}-${index}`} className="landing__model">
+              <span className="agent-dot agent-dot--idle" />
+              <div className="landing__model-text">
+                <b>{config.label}</b>
+                <small>{mode === 'briefing' ? `${config.turns ?? '∞'} turns · ${config.replyWords ?? 'no'} word cap` : `slot: ${config.slot}`} · {config.contextSize.toLocaleString()} ctx</small>
+              </div>
+              <button className="btn btn--icon btn--danger" aria-label={`Remove ${config.label}`} onClick={() => removeConfig(index)}>×</button>
+            </div>
+          ))}
+        </div>
+
+        <div className="landing__actions">
+          <button className="btn btn--primary" onClick={start} disabled={busy || !projectId || configs.length === 0}>
+            {busy ? 'Warming models…' : 'Load project'}
+          </button>
+          <span className="hint">Load warms each model in the background and builds the room.</span>
+        </div>
+        {error && <p role="alert" className="status btn--danger">{error}</p>}
+      </section>
+
+      <ModelConfigPanel
+        open={adding}
+        mode={mode}
+        existing={configs}
+        submitLabel="Add"
+        onClose={() => setAdding(false)}
+        onSave={config => { addConfig(config); return { ok: true }; }}
+      />
+    </div>
+  );
+}

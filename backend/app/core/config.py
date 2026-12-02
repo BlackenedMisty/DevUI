@@ -26,5 +26,6 @@ class Settings(BaseSettings):
     audit_path: str = str(DATA_DIR / "logs" / "audit.jsonl")
     config_dir: str = str(CONFIG_DIR)
     allow_pull_prefix: str = "nas:5001/models/"
+    always_read_dirs: str = "/mnt/ssd-state/AI_SHARE,~/dev/github"
 
 settings = Settings()

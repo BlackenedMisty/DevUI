@@ -1,0 +1,229 @@
+import { useEffect, useMemo, useState } from 'react';
+import { api } from '../lib/api';
+import type { AppMode, ColorTarget, Interaction, ModelInfo, ModelStatus, PanelConfigInput, Placement, Skill } from '../lib/types';
+
+interface Props {
+  open: boolean;
+  mode: AppMode;
+  initialModel?: ModelInfo | null;
+  existing: PanelConfigInput[];
+  submitLabel?: string;
+  onClose: () => void;
+  onSave: (config: PanelConfigInput) => Promise<{ ok: boolean; error?: string }> | { ok: boolean; error?: string } | void;
+}
+
+type Step = 'pick' | 'configure';
+const COLORS = ['#60a5fa', '#f472b6', '#34d399', '#fbbf24', '#a78bfa', '#fb923c', '#22d3ee', '#f87171'];
+const TOOLS = [
+  { id: 'rag', label: 'RAG knowledge' },
+  { id: 'files', label: 'Project files' },
+  { id: 'web', label: 'Web browser' },
+  { id: 'git', label: 'Git status' }
+];
+
+export function ModelConfigPanel({ open, mode, initialModel, existing, submitLabel = 'Load', onClose, onSave }: Props) {
+  const [step, setStep] = useState<Step>('pick');
+  const [models, setModels] = useState<ModelStatus[]>([]);
+  const [skills, setSkills] = useState<Skill[]>([]);
+  const [query, setQuery] = useState('');
+  const [picked, setPicked] = useState<ModelInfo | null>(null);
+  const [contextSize, setContextSize] = useState(32768);
+  const [systemPrompt, setSystemPrompt] = useState('');
+  const [selectedSkills, setSelectedSkills] = useState<Set<string>>(new Set());
+  const [interaction, setInteraction] = useState<Interaction>('interactive');
+  const [placement, setPlacement] = useState<Placement>('auto');
+  const [color, setColor] = useState(COLORS[0]);
+  const [colorTarget, setColorTarget] = useState<ColorTarget>('text');
+  const [replyWords, setReplyWords] = useState<string>('');
+  const [turns, setTurns] = useState<string>('');
+  const [selectedTools, setSelectedTools] = useState<Set<string>>(new Set(['rag', 'files']));
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setQuery(''); setError(''); setSaving(false);
+    setSystemPrompt(''); setSelectedSkills(new Set()); setInteraction('interactive');
+    setPlacement('auto'); setColor(COLORS[0]); setColorTarget('text');
+    setReplyWords(''); setTurns(''); setSelectedTools(new Set(['rag', 'files']));
+    if (initialModel) {
+      setPicked(initialModel); setContextSize(initialModel.num_ctx || 32768); setStep('configure');
+    } else {
+      setPicked(null); setContextSize(32768); setStep('pick');
+    }
+    api.modelsStatus().then(d => setModels(d.models ?? [])).catch(e => setError((e as Error).message));
+    api.skills().then(d => setSkills(d.skills ?? [])).catch(() => setSkills([]));
+  }, [open, initialModel, mode]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  const usage = useMemo(() => ({
+    left: existing.some(item => item.slot === 'left'),
+    right: existing.some(item => item.slot === 'right'),
+    center: existing.filter(item => item.slot === 'center').length
+  }), [existing]);
+
+  if (!open) return null;
+  const available = models.filter(m => m.label.toLowerCase().includes(query.toLowerCase()));
+
+  function useModel(model: ModelStatus) {
+    setPicked(model); setContextSize(model.num_ctx || 32768); setStep('configure');
+  }
+
+  function toggleSkill(id: string) {
+    setSelectedSkills(current => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  }
+  function toggleTool(id: string) {
+    setSelectedTools(current => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  }
+
+  async function save() {
+    if (!picked) return;
+    const words = replyWords.trim() ? Number(replyWords) : null;
+    const turnCount = turns.trim() ? Number(turns) : null;
+    if (words !== null && (!Number.isFinite(words) || words < 10)) { setError('Reply length must be at least 10 words.'); return; }
+    if (turnCount !== null && (!Number.isFinite(turnCount) || turnCount < 0)) { setError('Turns must be 0 or more.'); return; }
+    setSaving(true); setError('');
+    const config: PanelConfigInput = {
+      modelId: picked.id, label: picked.label, lane: picked.lane, model: picked.model,
+      slot: mode === 'briefing' ? 'center' : placement,
+      contextSize, systemPrompt, skills: [...selectedSkills], interaction,
+      color, colorTarget, replyWords: mode === 'briefing' ? words : null,
+      turns: mode === 'briefing' ? turnCount : null, tools: [...selectedTools]
+    };
+    const result = await onSave(config);
+    setSaving(false);
+    if (result && !result.ok) { setError(result.error || 'Could not load that model.'); return; }
+    onClose();
+  }
+
+  return (
+    <div className="panel-overlay" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="panel panel--model" role="dialog" aria-modal="true" aria-label="Configure model">
+        <header className="panel__head">
+          <div>
+            <h2>{step === 'pick' ? 'Add a model' : mode === 'briefing' ? 'Briefing model' : 'Configure model'}</h2>
+            <p className="status">{step === 'pick' ? `${available.length} models available` : picked?.label}</p>
+          </div>
+          <button className="btn btn--icon" aria-label="Close" onClick={onClose}>×</button>
+        </header>
+
+        {step === 'pick' ? (
+          <>
+            <label className="sr-only" htmlFor="model-search">Search models</label>
+            <input id="model-search" className="panel__input" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search models…" />
+            <div className="model-pick-list">
+              {available.map(model => (
+                <button key={model.id} className="model-pick" onClick={() => useModel(model)}>
+                  <span className={`agent-dot ${model.loaded ? 'agent-dot--up' : model.lane_ok ? 'agent-dot--idle' : 'agent-dot--down'}`} />
+                  <span className="model-pick__text"><b>{model.label}</b><small>{model.role} · {model.lane}</small></span>
+                  <span className="model-pick__meta">{model.size_gb || '?'} GB<br />{model.num_ctx.toLocaleString()} ctx</span>
+                  <span className="model-pick__use">Use</span>
+                </button>
+              ))}
+              {available.length === 0 && <p className="muted">No models match that search.</p>}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="config-grid">
+              <label className="config-field">
+                <span>Context size</span>
+                <input type="number" min={1024} step={1024} value={contextSize} onChange={e => setContextSize(Number(e.target.value) || 0)} />
+                <small>Default {picked?.num_ctx.toLocaleString()} · lane {picked?.lane}</small>
+              </label>
+              {mode === 'interactive' ? (
+                <label className="config-field">
+                  <span>Placement</span>
+                  <select value={placement} onChange={e => setPlacement(e.target.value as Placement)}>
+                    <option value="auto">Auto — next available</option>
+                    <option value="left">Left panel{usage.left ? ' (occupied)' : ''}</option>
+                    <option value="right">Right panel{usage.right ? ' (occupied)' : ''}</option>
+                    <option value="center">Center ({usage.center} loaded)</option>
+                    <option value="all">All slots — separate panels</option>
+                  </select>
+                  <small>Occupied or running slots are skipped.</small>
+                </label>
+              ) : (
+                <label className="config-field">
+                  <span>Turn count</span>
+                  <input type="number" min={0} step={1} value={turns} onChange={e => setTurns(e.target.value)} placeholder="Unlimited" />
+                  <small>Blank = unlimited. Introductions never count.</small>
+                </label>
+              )}
+            </div>
+
+            <label className="config-field">
+              <span>System prompt / role</span>
+              <textarea rows={4} value={systemPrompt} onChange={e => setSystemPrompt(e.target.value)} placeholder={mode === 'briefing' ? 'You are the system engineer…' : 'Leave blank for the READ-only agent default.'} />
+            </label>
+
+            <div className="config-grid">
+              <label className="config-field">
+                <span>Reply length (words)</span>
+                <input type="number" min={10} step={10} value={replyWords} onChange={e => setReplyWords(e.target.value)} placeholder="No limit" />
+                <small>Model keeps its token budget but rewrites to fit.</small>
+              </label>
+              {mode === 'briefing' && (
+                <label className="config-field">
+                  <span>Text colour</span>
+                  <div className="color-row">
+                    <input type="color" value={color} onChange={e => setColor(e.target.value)} aria-label="Model colour" />
+                    <select value={colorTarget} onChange={e => setColorTarget(e.target.value as ColorTarget)}>
+                      <option value="text">Colour text</option>
+                      <option value="name">Colour name</option>
+                    </select>
+                  </div>
+                </label>
+              )}
+            </div>
+
+            <fieldset className="config-skills">
+              <legend>Skills</legend>
+              {skills.length === 0 && <p className="muted">No skills configured.</p>}
+              {skills.slice(0, 40).map(skill => (
+                <label key={skill.id} className="config-skill">
+                  <input type="checkbox" checked={selectedSkills.has(skill.id)} onChange={() => toggleSkill(skill.id)} />
+                  <span><b>{skill.name}</b>{skill.description && <small>{skill.description}</small>}</span>
+                </label>
+              ))}
+            </fieldset>
+
+            <fieldset className="config-skills">
+              <legend>Tools</legend>
+              {TOOLS.map(tool => (
+                <label key={tool.id} className="config-skill">
+                  <input type="checkbox" checked={selectedTools.has(tool.id)} onChange={() => toggleTool(tool.id)} />
+                  <span><b>{tool.label}</b></span>
+                </label>
+              ))}
+            </fieldset>
+
+            {mode === 'interactive' && (
+              <label className="config-field">
+                <span>Interaction</span>
+                <select value={interaction} onChange={e => setInteraction(e.target.value as Interaction)}>
+                  <option value="interactive">Interactive session</option>
+                  <option value="oneshot">Send prompt → get reply</option>
+                </select>
+              </label>
+            )}
+
+            <div className="panel__actions">
+              <button className="btn" onClick={() => setStep('pick')} disabled={saving}>Back</button>
+              <button className="btn btn--primary" onClick={save} disabled={saving || contextSize < 1024}>{saving ? 'Warming…' : submitLabel}</button>
+            </div>
+            <p className="hint">Saving warms the model on its lane so the first reply is fast.</p>
+          </>
+        )}
+
+        {error && <p role="alert" className="status btn--danger">{error}</p>}
+      </div>
+    </div>
+  );
+}

@@ -1,9 +1,46 @@
 from __future__ import annotations
+import json
+from pathlib import Path
+
 from fastapi import APIRouter, HTTPException
+
+from app.core.config import settings
 from app.db import pool
 from app.services import cc_job_store as store
 
 router = APIRouter(prefix="/api/client")
+
+
+def _project_path(project_id: str) -> str | None:
+    path = Path(settings.config_dir) / "projects.json"
+    try:
+        items = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    item = next((row for row in items if row.get("project_id") == project_id), None)
+    return item.get("path") if item else None
+
+
+@router.post("/notify-done")
+async def notify_done(body: dict):
+    """Record a completed DevUI session as a client communication."""
+    project_id = str(body.get("project_id", "")).strip()
+    project_path = _project_path(project_id)
+    if not project_path:
+        return {"ok": False, "error": "unknown project"}
+    p = await pool()
+    client = await p.fetchrow("SELECT id, name FROM public.clients WHERE project_path=$1 ORDER BY id DESC LIMIT 1", project_path)
+    if not client:
+        return {"ok": False, "error": "no client linked to project path"}
+    summary = str(body.get("summary", "")).strip() or f"DevUI session completed for {project_id}."
+    subject = f"Session completed — {client['name']}"
+    row = await p.fetchrow(
+        """INSERT INTO public.communications
+           (client_id, direction, message_type, subject, content, sent_at, delivery_status)
+           VALUES ($1, 'outbound', 'session_done', $2, $3, now(), 'queued') RETURNING id""",
+        client["id"], subject, summary,
+    )
+    return {"ok": True, "communication_id": row["id"], "client_id": client["id"]}
 
 @router.get("/requests")
 async def requests(state: str = "approved"):

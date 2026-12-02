@@ -113,6 +113,61 @@ POST /api/agents/load
 
 Skills are appended to the system prompt. `GET /api/skills` lists what the configure page offers.
 
+`POST /api/agents/unload` releases a model from its lane:
+
+```json
+{ "model_id": "gemma3-1b" }
+```
+
+`GET /api/agents/{job_id}/stream` reattaches to a running/completed agent job.
+
+## Sessions
+
+`devui.sessions` is created lazily. It stores:
+
+- `project_id`, `mode` (`interactive`/`briefing`), `status` (`active`/`left`/`completed`)
+- `layout` (left/right widths and open state, queue mode)
+- `panels` (per-panel model config + recent messages)
+- `per_model` (landing/briefing model configs)
+- `stage`, `notes_path`, `last_used_at`, `left_at`, `completed_at`
+
+Routes:
+
+```http
+GET    /api/sessions/last
+GET    /api/sessions/{id}
+POST   /api/sessions
+PATCH  /api/sessions/{id}
+POST   /api/sessions/{id}/leave
+POST   /api/sessions/{id}/done
+POST   /api/sessions/{id}/heartbeat
+```
+
+`leave` marks `left` and keeps the session resumable. `done` marks `completed` and calls `POST /api/client/notify-done`, which records a `public.communications` row when the project path matches a `public.clients.project_path`.
+
+## Notes and project files
+
+```http
+GET    /api/projects/{id}/notes
+GET    /api/projects/{id}/notes/{name}
+PUT    /api/projects/{id}/notes/{name}     { "content": "..." }
+DELETE /api/projects/{id}/notes/{name}
+GET    /api/projects/{id}/files?q=
+GET    /api/projects/{id}/file?path=
+```
+
+Notes are written to `<project>/notes/`. Interactive mode auto-writes one file per model (e.g. `gemma-3-1b.md`); Briefing uses `briefing.md`.
+
+## Always-available roots
+
+`ALWAYS_READ_DIRS` defaults to:
+
+```text
+/mnt/ssd-state/AI_SHARE,~/dev/github
+```
+
+Existing directories are merged into the tool `extra_roots` and skill roots, so shared prompts/skills/agents/tools are always available.
+
 ## UI settings
 
 Theme and text size are browser-local, stored in `localStorage`:
@@ -123,11 +178,13 @@ Theme and text size are browser-local, stored in `localStorage`:
 | `devui.textSize` | `small`, `normal`, `large` |
 | `devui.centerMode` | `tabbed`, `split`, `accordion` |
 | `devui.centerExpanded` | array of open accordion panel keys |
-| `devui.sidebarOpen` | boolean |
-| `devui.resident` | resident model id |
-| `devui.agentConfigs` | loaded agent configs |
+| `devui.centerActive` | active center key |
+| `devui.layout` | left/right widths, open state, queue mode |
+| `devui.resident` | resident chat model id |
 | `devui.doc` | shared document text |
-| `devui.docSplit` | split view boolean |
+| `devui.docSplit` | document split view boolean |
+| `devui.briefing.<sessionId>` | briefing chat transcript |
+| `devui.lastProject` | last selected project id |
 
 Themes use CSS variables in `frontend/src/styles/tokens.css`. Text size changes the body font scale.
 

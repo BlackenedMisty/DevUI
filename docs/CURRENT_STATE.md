@@ -2,10 +2,14 @@
 
 DevUI Phase 1–7 complete; P8–P11 implemented/partial.
 
-- Frontend React+TS+Vite, Geist, PLAN/BUILD/REVIEW order, Settings panel (OpenCode Dark / VS Code Dark / Desktop Light themes, Small/Normal/Large text, Tabbed/Split/Accordion center view, Git), collapsible left conversations sidebar, collapsible Agents sidebar with resident model + add/configure/load model flow, center Document/Chat/agent panels, shared document editor with split agent columns, global composer with **Send to** model selector and pinned bottom bar, streaming, stop, regenerate, edit, copy, markdown, conversations, rename, hard delete, gate panel, job panel, debug drawer.
-- `POST /api/agents/load` warms a model on its lane; `/api/agents/stream` accepts `context_size`, `system_prompt` and `skills` per agent.
+- Frontend React+TS+Vite, Geist. **Landing page** (continue last session, one-time project choice, Interactive/Briefing, per-model config and placement, Load warms + builds), **top menu bar** (Load model, PLAN/BUILD/REVIEW gates, Settings, Reset UI, Leave, Done), **named left/center/right slots** (collapsible, drag-resizable, drag-rearrange), **Interactive** (one model per panel, per-panel chat/composer, history views for chat/conversations/files/settings, Stop/Queue/Swap/Unload), **Briefing** (shared chat, per-model colour/role/word target/turns, Free/Reset turn modes, introductions excluded, Stop→0, notes), center Document/Chat/agent panels with Tabbed/Split/Accordion, settings themes/text, shared document, gate/job/debug panels.
+- `POST /api/agents/load` warms and `/api/agents/unload` releases a model; `/api/agents/{id}/stream` reattaches; `/api/agents/stream` accepts `context_size`, `system_prompt` and `skills`.
+- `devui.sessions` (lazy table) stores project, mode, status, layout, panels, per-model config, stage, notes path and timestamps. `GET /api/sessions/last`, `POST/PATCH /api/sessions`, `/leave`, `/done`, `/heartbeat`.
+- Project notes in `<project>/notes/`; `GET/PUT/DELETE /api/projects/{id}/notes`; project files at `/api/projects/{id}/files` and `/file`. Notes/per-model transcripts auto-save.
+- `POST /api/client/notify-done` records a completed session as a Client Center communication when the project path maps to a client.
+- Always-available read roots: `/mnt/ssd-state/AI_SHARE` and `~/dev/github` for skills/agents/tools.
 - Backend FastAPI `/health`, conversations, chat SSE native Ollama `/api/chat`, cancel, `/api/embed`, ollama servers/pull, system, metrics, config, CC job-store helpers.
-- **P5 tool harness:** registry, dispatcher, profiles, allowlist, path containment, secret denylist, write diff, execFile-only, budgets, audit, gates, stop/resume, gate UI. 27 backend tests pass.
+- **P5 tool harness:** registry, dispatcher, profiles, allowlist, path containment, secret denylist, write diff, execFile-only, budgets, audit, gates, stop/resume, gate UI. 29 backend tests pass.
 - **P6 Client Center:** minimal CC schema, request/job state, `/api/client/*`, `/api/developer/*`, request intake/sync/approve/reply, CC request UI.
 - **P7 context:** project briefs, symbol/file maps, job-state files, loop detector, read-before-dump, brief injection, `/api/context/*`.
 - **P8 RAG:** per-project vector index (`vectors.npy`, `chunks.jsonl`, `meta.json`), CPU qwen embeddings, incremental hash check, hot/cold cache, `/api/rag/index|search|status`, `rag.search`/`rag.index` tools. Full DevUI index verified: **202 chunks, 1024 dims**, search returned `backend/app/services/conversations.py` at **0.6264**.

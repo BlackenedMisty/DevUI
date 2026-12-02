@@ -19,13 +19,15 @@ DevUI grew from an empty scaffold into a working local developer chat/job runner
 - READ-only NAS subagent
 - debug drawer, metrics, model pull, backups
 - real Git status/diff/commit/push
-- collapsible Agents sidebar with resident chat model, add/configure/load model flow (context size, system prompt, skills, interactive or prompt→reply), green/grey/red status
 - model catalog with 16 models and aliases (Claude, Gemma, DeepSeek, coder, Nemotron, LFM, Alice)
-- Settings panel with OpenCode Dark, VS Code Dark and Desktop Light themes, Small/Normal/Large text, and Git moved out of the bottom panel
-- center Document/Chat/agent panels with Tabbed, Split and Accordion view modes; shared document editor with split agent columns and append-to-doc
-- global composer with a **Send to** selector; the only place that sends to a model
-- collapsible left conversations sidebar
-- `POST /api/agents/load` warms a model on its lane; agent streams accept per-agent context, system prompt and skills
+- landing page: continue last session, one-time project choice, Interactive/Briefing, per-model config and placement, Load warms + builds
+- top menubar: Load model, PLAN/BUILD/REVIEW gates, Settings, Reset UI, Leave, Done
+- named left/center/right slots with collapse, drag-resize and drag-rearrange
+- Interactive: one model per panel, per-panel chat, history views (chat/conversations/files/settings), Queue/Stop/Swap/Unload, placement auto left→right→center
+- Briefing: shared chat, per-model colour/role/word target/turns, Free/Reset turn modes, introductions excluded, Stop→0, shared notes
+- center Document/Chat/agent panels with Tabbed, Split and Accordion view modes; shared document editor
+- Settings: OpenCode Dark, VS Code Dark, Desktop Light; Small/Normal/Large text; center view; Git
+- `devui.sessions` persistence and `notes/` project notes; `POST /api/agents/unload`; always roots `/mnt/ssd-state/AI_SHARE` and `~/dev/github`
 
 ## Repos
 
@@ -64,7 +66,7 @@ DevUI grew from an empty scaffold into a working local developer chat/job runner
 
 ## Tests
 
-- Backend: **27 passed**.
+- Backend: **29 passed**.
 - Frontend: typecheck, test, build pass.
 - Template: `next build` passes.
 - Client Center: `next build` passes.
@@ -85,10 +87,11 @@ DevUI grew from an empty scaffold into a working local developer chat/job runner
 - Template has delivery zones/address wizard and Facebook/Instagram poster.
 - Beluchis has `DevDir/notices.json`, `DevDir/resources.json`, Contact the Developer.
 - Client Center has request sync/approve/reply.
-- UI sends only from the global composer with a **Send to** model selector.
-- Loaded agents get center tabs and persist in browser localStorage.
-- Git commands live in **Settings → Git**.
-- Theme and text size are browser-local UI settings; no server state.
+- Each panel has its own composer. Busy models queue messages; Stop clears the queue and Unload frees the lane.
+- Session layout and panels persist in `devui.sessions`; the browser keeps a cache.
+- Notes live in `<project>/notes/`; Interactive writes one file per model, Briefing uses `briefing.md`.
+- Git commands live in **Settings → Git**; push also updates project git metadata.
+- Theme, text size and center view are browser-local UI settings; session/project state is server-side.
 
 ## Test the local agent
 

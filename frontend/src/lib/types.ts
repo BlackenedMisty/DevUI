@@ -6,6 +6,100 @@ export type TextSize = 'small' | 'normal' | 'large';
 export type CenterMode = 'tabbed' | 'split' | 'accordion';
 export type Interaction = 'interactive' | 'oneshot';
 
+export type AppMode = 'interactive' | 'briefing';
+export type PanelSlot = 'left' | 'right' | 'center';
+export type Placement = PanelSlot | 'auto' | 'all';
+export type HistoryView = 'chat' | 'conversations' | 'files' | 'settings';
+export type QueueMode = 'free' | 'reset';
+export type ColorTarget = 'name' | 'text';
+
+export interface PanelMessage {
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  created_at: string;
+}
+
+export interface AgentPanel {
+  key: string;
+  modelId: string;
+  label: string;
+  lane: Lane;
+  model: string;
+  slot: PanelSlot;
+  contextSize: number;
+  systemPrompt: string;
+  skills: string[];
+  interaction: Interaction;
+  color: string;
+  colorTarget: ColorTarget;
+  replyWords: number | null;
+  turns: number | null;
+  tools: string[];
+  status: 'idle' | 'starting' | 'running' | 'complete' | 'error' | 'cancelled';
+  jobId?: string;
+  error?: string;
+  thinking?: string;
+  content: string;
+  messages: PanelMessage[];
+  queued: string[];
+  history: HistoryView;
+  startedAt: number;
+  elapsed: number;
+  prompt: string;
+}
+
+export interface PanelConfigInput {
+  modelId: string;
+  label: string;
+  lane: Lane;
+  model: string;
+  slot: Placement;
+  contextSize: number;
+  systemPrompt: string;
+  skills: string[];
+  interaction: Interaction;
+  color: string;
+  colorTarget: ColorTarget;
+  replyWords: number | null;
+  turns: number | null;
+  tools: string[];
+}
+
+export interface BriefingMessage {
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  label?: string;
+  modelId?: string;
+  color?: string;
+  colorTarget?: ColorTarget;
+  created_at: string;
+}
+
+export interface SessionRecord {
+  id: string;
+  project_id: string;
+  mode: AppMode;
+  status: 'active' | 'left' | 'completed';
+  layout: Record<string, unknown>;
+  panels: AgentPanel[];
+  per_model: PanelConfigInput[];
+  stage?: string | null;
+  notes_path?: string | null;
+  last_used_at?: string | null;
+  created_at?: string | null;
+}
+
+export interface ProjectFile {
+  path: string;
+  size: number;
+}
+
+export interface NoteFile {
+  name: string;
+  size: number;
+  updated_at?: string;
+}
+
 export interface Conversation {
   id: string;
   title: string;

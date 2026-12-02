@@ -1,380 +1,634 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, cancelAgent, cancelChat, streamAgent, streamChat } from './lib/api';
-import type { AgentConfigInput, AgentTab, CenterMode, Conversation, LoadResult, Message, Mode, ModelInfo, Project, TextSize, Theme } from './lib/types';
-import { Sidebar } from './components/Sidebar';
-import { MessageView } from './components/Message';
-import { ChatInput } from './components/ChatInput';
-import { GatePanel } from './components/GatePanel';
-import { DebugDrawer } from './components/DebugDrawer';
-import { JobPanel } from './components/JobPanel';
-import { AgentSidebar } from './components/AgentSidebar';
-import { AgentView } from './components/AgentView';
-import { ProjectPicker } from './components/ProjectPicker';
-import { SettingsPanel } from './components/SettingsPanel';
-import { AddModelPanel } from './components/AddModelPanel';
+import type {
+  AgentPanel, AppMode, CenterMode, Conversation, HistoryView, Message, Mode, ModelInfo, ModelStatus,
+  PanelConfigInput, PanelMessage, PanelSlot, Project, QueueMode, SessionRecord, TextSize, Theme
+} from './lib/types';
+import { TopBar } from './components/TopBar';
+import { Slot } from './components/Slot';
+import { LandingPage } from './components/LandingPage';
+import { ConversationsPanel } from './components/ConversationsPanel';
+import { AgentPanelView } from './components/AgentPanel';
+import { BriefingRoom } from './components/BriefingRoom';
 import { DocumentPanel } from './components/DocumentPanel';
-import { readStored, writeStored } from './lib/ui';
+import { ModelConfigPanel } from './components/ModelConfigPanel';
+import { SettingsPanel } from './components/SettingsPanel';
+import { GatePanel } from './components/GatePanel';
+import { JobPanel } from './components/JobPanel';
+import { DebugDrawer } from './components/DebugDrawer';
+import { MessageView } from './components/Message';
+import { limitWords, readStored, writeStored } from './lib/ui';
 import './styles/tokens.css';
 import './styles/app.css';
 
 const STORAGE = {
-  theme: 'devui.theme',
-  textSize: 'devui.textSize',
-  sidebar: 'devui.sidebarOpen',
-  resident: 'devui.resident',
-  agents: 'devui.agentConfigs',
-  doc: 'devui.doc',
-  docSplit: 'devui.docSplit',
-  centerMode: 'devui.centerMode',
-  expanded: 'devui.centerExpanded'
+  theme: 'devui.theme', textSize: 'devui.textSize', centerMode: 'devui.centerMode',
+  centerActive: 'devui.centerActive', expanded: 'devui.centerExpanded',
+  layout: 'devui.layout', resident: 'devui.resident', doc: 'devui.doc',
+  docSplit: 'devui.docSplit', lastProject: 'devui.lastProject'
 };
 
-function toConfig(tab: AgentTab): AgentConfigInput {
+interface Layout { leftWidth: number; rightWidth: number; leftOpen: boolean; rightOpen: boolean; queueMode: QueueMode }
+const DEFAULT_LAYOUT: Layout = { leftWidth: 300, rightWidth: 340, leftOpen: true, rightOpen: true, queueMode: 'free' };
+
+function makePanel(config: PanelConfigInput, slot: PanelSlot): AgentPanel {
   return {
-    modelId: tab.modelId, label: tab.label, lane: tab.lane, model: tab.model,
-    contextSize: tab.contextSize, systemPrompt: tab.systemPrompt, skills: tab.skills, interaction: tab.interaction
+    key: `panel-${config.modelId}-${slot}-${Math.random().toString(36).slice(2, 8)}`,
+    modelId: config.modelId, label: config.label, lane: config.lane, model: config.model, slot,
+    contextSize: config.contextSize, systemPrompt: config.systemPrompt, skills: config.skills,
+    interaction: config.interaction, color: config.color, colorTarget: config.colorTarget,
+    replyWords: config.replyWords, turns: config.turns, tools: config.tools,
+    status: 'idle', content: '', messages: [], queued: [], history: 'chat', startedAt: Date.now(), elapsed: 0, prompt: ''
   };
 }
 
-function restoreAgents(): AgentTab[] {
-  return readStored<AgentConfigInput[]>(STORAGE.agents, []).map((cfg, index) => ({
-    key: `agent-${cfg.modelId}-${index}`,
-    ...cfg,
-    prompt: '',
-    content: '',
-    status: 'idle',
-    startedAt: Date.now(),
-    elapsed: 0
-  }));
+function panelToConfig(panel: AgentPanel): PanelConfigInput {
+  return {
+    modelId: panel.modelId, label: panel.label, lane: panel.lane, model: panel.model, slot: panel.slot,
+    contextSize: panel.contextSize, systemPrompt: panel.systemPrompt, skills: panel.skills,
+    interaction: panel.interaction, color: panel.color, colorTarget: panel.colorTarget,
+    replyWords: panel.replyWords, turns: panel.turns, tools: panel.tools
+  };
+}
+
+function normalizePanel(raw: Partial<AgentPanel>): AgentPanel {
+  return {
+    key: raw.key ?? `panel-${raw.modelId ?? 'model'}-${Math.random().toString(36).slice(2, 8)}`,
+    modelId: raw.modelId ?? '', label: raw.label ?? raw.modelId ?? 'Model', lane: raw.lane ?? 'docker-gpu', model: raw.model ?? '',
+    slot: raw.slot ?? 'center', contextSize: raw.contextSize ?? 32768, systemPrompt: raw.systemPrompt ?? '',
+    skills: raw.skills ?? [], interaction: raw.interaction ?? 'interactive', color: raw.color ?? '#60a5fa',
+    colorTarget: raw.colorTarget ?? 'text', replyWords: raw.replyWords ?? null, turns: raw.turns ?? null,
+    tools: raw.tools ?? [], status: 'idle', jobId: undefined, error: undefined, content: raw.content ?? '',
+    messages: raw.messages ?? [], queued: raw.queued ?? [], history: raw.history ?? 'chat', startedAt: Date.now(), elapsed: 0, prompt: raw.prompt ?? ''
+  };
+}
+
+function buildPanels(configs: PanelConfigInput[], mode: AppMode, existing: AgentPanel[]): AgentPanel[] {
+  const created: AgentPanel[] = [];
+  let state = [...existing];
+  for (const config of configs) {
+    if (mode === 'briefing') {
+      const panel = makePanel(config, 'center');
+      created.push(panel); state = [...state, panel];
+      continue;
+    }
+    if (config.slot === 'all') {
+      for (const slot of ['left', 'right', 'center'] as PanelSlot[]) {
+        if (slot !== 'center' && state.some(panel => panel.slot === slot)) continue;
+        const panel = makePanel(config, slot);
+        created.push(panel); state = [...state, panel];
+      }
+      continue;
+    }
+    let slot: PanelSlot = 'center';
+    if (config.slot === 'left' && !state.some(panel => panel.slot === 'left')) slot = 'left';
+    else if (config.slot === 'right' && !state.some(panel => panel.slot === 'right')) slot = 'right';
+    else if (config.slot === 'center') slot = 'center';
+    else if (!state.some(panel => panel.slot === 'left')) slot = 'left';
+    else if (!state.some(panel => panel.slot === 'right')) slot = 'right';
+    const panel = makePanel(config, slot);
+    created.push(panel); state = [...state, panel];
+  }
+  return created;
+}
+
+function persistPanels(panels: AgentPanel[]): AgentPanel[] {
+  return panels.map(panel => ({ ...panel, messages: panel.messages.slice(-40), content: panel.content.slice(0, 8000) }));
+}
+
+function noteName(label: string): string {
+  return `${label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'model'}.md`;
 }
 
 export default function App() {
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [mode, setMode] = useState<Mode>('PLAN');
-  const [models, setModels] = useState<ModelInfo[]>([]);
-  const [modelId, setModelId] = useState(() => readStored<string>(STORAGE.resident, 'qwen3.5-4b'));
-  const [streaming, setStreaming] = useState(false);
-  const [projectId, setProjectId] = useState('');
+  const [screen, setScreen] = useState<'landing' | 'app'>('landing');
   const [projects, setProjects] = useState<Project[]>([]);
-  const [sidebarOpen, setSidebarOpen] = useState(() => readStored<boolean>(STORAGE.sidebar, true));
-  const [agentOpen, setAgentOpen] = useState(true);
-  const [agentTabs, setAgentTabs] = useState<AgentTab[]>(restoreAgents);
-  const [activeTab, setActiveTab] = useState('chat');
-  const [target, setTarget] = useState('chat');
-  const [composer, setComposer] = useState('');
+  const [models, setModels] = useState<ModelInfo[]>([]);
+  const [status, setStatus] = useState<ModelStatus[]>([]);
+  const [lastSession, setLastSession] = useState<SessionRecord | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [projectId, setProjectId] = useState('');
+  const [appMode, setAppMode] = useState<AppMode>('interactive');
+  const [gateMode, setGateMode] = useState<Mode>(() => readStored<Mode>('devui.gateMode', 'PLAN'));
+  const [panels, setPanels] = useState<AgentPanel[]>([]);
+  const [briefingModels, setBriefingModels] = useState<PanelConfigInput[]>([]);
+  const [layout, setLayout] = useState<Layout>(() => ({ ...DEFAULT_LAYOUT, ...readStored<Partial<Layout>>(STORAGE.layout, {}) }));
+  const [centerMode, setCenterMode] = useState<CenterMode>(() => readStored<CenterMode>(STORAGE.centerMode, 'tabbed'));
+  const [centerActive, setCenterActive] = useState(() => readStored<string>(STORAGE.centerActive, 'doc'));
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(readStored<string[]>(STORAGE.expanded, ['chat'])));
   const [doc, setDoc] = useState(() => readStored<string>(STORAGE.doc, ''));
   const [docSplit, setDocSplit] = useState(() => readStored<boolean>(STORAGE.docSplit, false));
-  const [centerMode, setCenterMode] = useState<CenterMode>(() => readStored<CenterMode>(STORAGE.centerMode, 'tabbed'));
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(readStored<string[]>(STORAGE.expanded, ['chat'])));
   const [theme, setTheme] = useState<Theme>(() => readStored<Theme>(STORAGE.theme, 'opencode'));
   const [textSize, setTextSize] = useState<TextSize>(() => readStored<TextSize>(STORAGE.textSize, 'normal'));
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [chatComposer, setChatComposer] = useState('');
+  const [residentModelId, setResidentModelId] = useState(() => readStored<string>(STORAGE.resident, 'qwen3.5-4b'));
+  const [streaming, setStreaming] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
-  const [health, setHealth] = useState<string>('checking');
+  const [loadOpen, setLoadOpen] = useState(false);
+  const [loadTarget, setLoadTarget] = useState<string | null>(null);
+  const [health, setHealth] = useState('checking');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const chatAbort = useRef<AbortController | null>(null);
+  const panelControllers = useRef<Record<string, AbortController>>({});
+  const queuesRef = useRef<Record<string, string[]>>({});
+  const panelsRef = useRef<AgentPanel[]>([]);
+  const sendPanelRef = useRef<(key: string, text: string) => void>(() => undefined);
+  panelsRef.current = panels;
+  sendPanelRef.current = sendPanel;
 
-  const agentControllers = useRef<Record<string, AbortController>>({});
-  const abort = useRef<AbortController | null>(null);
-  const active = useMemo(() => conversations.find(c => c.id === activeId) ?? null, [conversations, activeId]);
-  const selectedModel = useMemo(() => models.find(m => m.id === modelId) ?? null, [models, modelId]);
-  const activeAgent = useMemo(() => agentTabs.find(tab => tab.key === activeTab) ?? null, [agentTabs, activeTab]);
-  const targetAgent = useMemo(() => agentTabs.find(tab => tab.key === target) ?? null, [agentTabs, target]);
-  const projectName = projects.find(p => p.project_id === projectId)?.name;
-  const agentBusy = targetAgent?.status === 'running' || targetAgent?.status === 'starting';
-  const busy = streaming || agentBusy;
-
-  const targets = useMemo(() => [
-    { value: 'chat', label: `Chat — ${selectedModel?.label ?? 'resident'}` },
-    ...agentTabs.map(tab => ({ value: tab.key, label: `${tab.label} (${tab.interaction === 'interactive' ? 'interactive' : 'prompt→reply'})` }))
-  ], [selectedModel, agentTabs]);
+  const projectName = projects.find(project => project.project_id === projectId)?.name ?? projectId;
+  const residentModel = useMemo(() => models.find(model => model.id === residentModelId) ?? null, [models, residentModelId]);
+  const leftPanel = panels.find(panel => panel.slot === 'left') ?? null;
+  const rightPanel = panels.find(panel => panel.slot === 'right') ?? null;
+  const centerPanels = panels.filter(panel => panel.slot === 'center');
+  const centerKeys = useMemo(() => ['doc', 'chat', ...centerPanels.map(panel => panel.key)], [centerPanels]);
+  const panelConfigs = useMemo(() => panels.map(panelToConfig), [panels]);
+  const effectiveCenter = centerKeys.includes(centerActive) ? centerActive : 'doc';
 
   useEffect(() => { document.documentElement.dataset.theme = theme; writeStored(STORAGE.theme, theme); }, [theme]);
   useEffect(() => { document.documentElement.dataset.text = textSize; writeStored(STORAGE.textSize, textSize); }, [textSize]);
-  useEffect(() => { writeStored(STORAGE.sidebar, sidebarOpen); }, [sidebarOpen]);
-  useEffect(() => { writeStored(STORAGE.resident, modelId); }, [modelId]);
+  useEffect(() => { writeStored('devui.gateMode', gateMode); }, [gateMode]);
+  useEffect(() => { writeStored(STORAGE.centerMode, centerMode); }, [centerMode]);
+  useEffect(() => { writeStored(STORAGE.centerActive, centerActive); }, [centerActive]);
+  useEffect(() => { writeStored(STORAGE.expanded, [...expanded]); }, [expanded]);
+  useEffect(() => { writeStored(STORAGE.layout, layout); }, [layout]);
+  useEffect(() => { writeStored(STORAGE.resident, residentModelId); }, [residentModelId]);
   useEffect(() => { writeStored(STORAGE.doc, doc); }, [doc]);
   useEffect(() => { writeStored(STORAGE.docSplit, docSplit); }, [docSplit]);
-  useEffect(() => { writeStored(STORAGE.centerMode, centerMode); }, [centerMode]);
-  useEffect(() => { writeStored(STORAGE.expanded, [...expanded]); }, [expanded]);
-  useEffect(() => { writeStored(STORAGE.agents, agentTabs.map(toConfig)); }, [agentTabs]);
+
+  function refreshLast() { api.sessionsLast().then(data => setLastSession(data.session)).catch(() => undefined); }
+  function refreshStatus() { api.modelsStatus().then(data => setStatus(data.models ?? [])).catch(() => undefined); }
+  function refreshConversations() { api.listConversations().then(setConversations).catch(() => undefined); }
 
   useEffect(() => {
-    if (target !== 'chat' && !agentTabs.some(tab => tab.key === target)) setTarget('chat');
-  }, [agentTabs, target]);
+    api.projects().then(data => setProjects(data.projects ?? [])).catch(e => setError(String(e)));
+    api.models().then(data => {
+      const list = data.models ?? [];
+      setModels(list);
+      if (!list.some(model => model.id === residentModelId)) setResidentModelId(list[0]?.id ?? 'qwen3.5-4b');
+    }).catch(() => undefined);
+    refreshStatus();
+    refreshConversations();
+    refreshLast();
+    api.health().then(() => setHealth('ok')).catch(() => setHealth('degraded'));
+  }, []);
 
   useEffect(() => {
-    const id = setInterval(() => setAgentTabs(tabs => tabs.map(tab =>
-      tab.status === 'running' || tab.status === 'starting'
-        ? { ...tab, elapsed: Math.round((Date.now() - tab.startedAt) / 1000) }
-        : tab
-    )), 1000);
+    const id = setInterval(() => {
+      setPanels(current => current.map(panel =>
+        panel.status === 'running' || panel.status === 'starting'
+          ? { ...panel, elapsed: Math.round((Date.now() - panel.startedAt) / 1000) }
+          : panel
+      ));
+    }, 1000);
     return () => clearInterval(id);
   }, []);
 
-  async function refresh() { setConversations(await api.listConversations()); }
-  async function select(id: string) {
-    setActiveId(id);
-    const data = await api.getConversation(id);
-    setMessages(data.messages);
-    setProjectId(data.conversation.project_id ?? '');
-  }
-  async function create() { const c = await api.createConversation('New chat', projectId); await refresh(); await select(c.id); }
-  async function rename(id: string, title: string) { await api.renameConversation(id, title); await refresh(); }
-  async function remove(id: string) {
-    await api.deleteConversation(id);
-    setConversations(conversations.filter(c => c.id !== id));
-    if (activeId === id) { setActiveId(null); setMessages([]); }
-  }
+  useEffect(() => {
+    if (screen !== 'app' || !sessionId) return;
+    const id = setTimeout(() => {
+      api.updateSession(sessionId, {
+        panels: persistPanels(panels),
+        per_model: appMode === 'briefing' ? briefingModels : panels.map(panelToConfig),
+        layout: { ...layout, queueMode: layout.queueMode },
+        mode: appMode
+      }).catch(() => undefined);
+    }, 1200);
+    return () => clearTimeout(id);
+  }, [screen, sessionId, panels, briefingModels, appMode, layout]);
 
   useEffect(() => {
-    refresh().catch(e => setError(String(e)));
-    api.health().then(() => setHealth('ok')).catch(() => setHealth('degraded'));
-    api.models().then(data => {
-      setModels(data.models ?? []);
-      const saved = data.models?.find(m => m.id === readStored<string>(STORAGE.resident, ''));
-      const fallback = saved ?? data.models?.find(m => m.id === 'qwen3.5-4b') ?? data.models?.[0];
-      if (fallback) setModelId(fallback.id);
+    if (screen !== 'app' || !sessionId) return;
+    const id = setInterval(() => { api.heartbeatSession(sessionId).catch(() => undefined); }, 30000);
+    return () => clearInterval(id);
+  }, [screen, sessionId]);
+
+  async function warmConfigs(configs: PanelConfigInput[]) {
+    const seen = new Set<string>();
+    for (const config of configs) {
+      if (seen.has(config.modelId)) continue;
+      seen.add(config.modelId);
+      const result = await api.loadAgent({ model_id: config.modelId, context_size: config.contextSize });
+      if (!result.ok) throw new Error(result.error || `Could not warm ${config.label}`);
+    }
+  }
+
+  async function startSession(args: { projectId: string; mode: AppMode; configs: PanelConfigInput[]; queueMode: QueueMode; rewarm: boolean }) {
+    setBusy(true); setError(null);
+    try {
+      if (args.rewarm) await warmConfigs(args.configs);
+      const built = buildPanels(args.configs, args.mode, []);
+      const nextLayout = { ...layout, queueMode: args.queueMode };
+      const session = await api.createSession({
+        project_id: args.projectId, mode: args.mode, panels: persistPanels(built),
+        per_model: args.configs, layout: nextLayout, stage: 'active',
+        notes_path: `notes/${args.mode === 'briefing' ? 'briefing.md' : 'session.md'}`
+      });
+      setSessionId(session.id); setProjectId(args.projectId); setAppMode(args.mode);
+      setPanels(built); setBriefingModels(args.mode === 'briefing' ? args.configs : []);
+      setLayout(nextLayout); setCenterActive('doc'); setActiveConversationId(null); setMessages([]);
+      setScreen('app'); writeStored(STORAGE.lastProject, args.projectId);
+      return { ok: true };
+    } catch (exc) {
+      return { ok: false, error: String(exc) };
+    } finally { setBusy(false); }
+  }
+
+  async function resumeSession(session: SessionRecord, rewarm: boolean) {
+    setBusy(true); setError(null);
+    try {
+      const saved = (session.panels ?? []).map(normalizePanel);
+      const perModel = (session.per_model ?? []) as PanelConfigInput[];
+      if (rewarm) await warmConfigs(perModel.length ? perModel : saved.map(panelToConfig));
+      const savedLayout = (session.layout ?? {}) as Partial<Layout>;
+      setSessionId(session.id); setProjectId(session.project_id); setAppMode(session.mode);
+      setPanels(saved);
+      setBriefingModels(session.mode === 'briefing' ? (perModel.length ? perModel : saved.map(panelToConfig)) : []);
+      setLayout({ ...DEFAULT_LAYOUT, ...savedLayout });
+      setCenterActive('doc'); setScreen('app');
+      return { ok: true };
+    } catch (exc) {
+      return { ok: false, error: String(exc) };
+    } finally { setBusy(false); }
+  }
+
+  async function persistNow() {
+    if (!sessionId) return;
+    await api.updateSession(sessionId, {
+      panels: persistPanels(panels),
+      per_model: appMode === 'briefing' ? briefingModels : panels.map(panelToConfig),
+      layout: { ...layout },
+      mode: appMode
     }).catch(() => undefined);
-    api.projects().then(data => setProjects(data.projects ?? [])).catch(() => undefined);
-  }, []);
+  }
+
+  async function leave() {
+    await persistNow();
+    if (sessionId) await api.leaveSession(sessionId).catch(() => undefined);
+    setScreen('landing'); setSessionId(null); setPanels([]); setBriefingModels([]);
+    refreshLast(); refreshStatus();
+  }
+
+  async function done() {
+    await persistNow();
+    if (sessionId) await api.doneSession(sessionId).catch(() => undefined);
+    const models = (appMode === 'briefing' ? briefingModels : panels).map(item => item.label).join(', ');
+    await api.notifyDone({
+      project_id: projectId, session_id: sessionId ?? undefined,
+      summary: `DevUI ${appMode} session completed for ${projectName}. Models: ${models || 'none'}. Notes are in the project notes folder.`
+    }).catch(() => undefined);
+    setScreen('landing'); setSessionId(null); setPanels([]); setBriefingModels([]);
+    refreshLast(); refreshStatus();
+  }
+
+  function resetUI() {
+    setLayout(DEFAULT_LAYOUT); setCenterMode('tabbed'); setExpanded(new Set(['chat'])); setCenterActive('doc');
+    for (const key of [STORAGE.layout, STORAGE.centerMode, STORAGE.expanded, STORAGE.centerActive]) {
+      try { localStorage.removeItem(key); } catch { /* ignore */ }
+    }
+  }
+
+  function openLoadModel() { setLoadTarget(null); setLoadOpen(true); }
+  function swapPanel(key: string) { setLoadTarget(key); setLoadOpen(true); }
+
+  async function addModel(config: PanelConfigInput) {
+    const result = await api.loadAgent({ model_id: config.modelId, context_size: config.contextSize });
+    if (!result.ok) return { ok: false, error: result.error || 'Could not warm that model.' };
+    if (appMode === 'briefing') {
+      setBriefingModels(current => [...current, { ...config, slot: 'center' }]);
+      return { ok: true };
+    }
+    if (loadTarget) {
+      const existing = panels.find(panel => panel.key === loadTarget);
+      if (existing) {
+        const [created] = buildPanels([{ ...config, slot: existing.slot }], 'interactive', panels.filter(panel => panel.key !== loadTarget));
+        setPanels(current => current.map(panel => panel.key === loadTarget ? { ...created, key: panel.key, slot: existing.slot, messages: [], content: '', status: 'idle' } : panel));
+      }
+      setLoadTarget(null);
+      return { ok: true };
+    }
+    const created = buildPanels([config], 'interactive', panels);
+    setPanels(current => [...current, ...created]);
+    if (created.some(panel => panel.slot === 'left')) setLayout(current => ({ ...current, leftOpen: true }));
+    if (created.some(panel => panel.slot === 'right')) setLayout(current => ({ ...current, rightOpen: true }));
+    setLoadTarget(null);
+    return { ok: true };
+  }
+
+  function updatePanel(key: string, patch: Partial<AgentPanel>) {
+    setPanels(current => current.map(panel => panel.key === key ? { ...panel, ...patch } : panel));
+  }
+
+  function movePanel(key: string, target: PanelSlot) {
+    setPanels(current => {
+      const moving = current.find(panel => panel.key === key);
+      if (!moving || moving.slot === target) return current;
+      const occupant = target === 'center' ? null : current.find(panel => panel.slot === target && panel.key !== key) ?? null;
+      if (!occupant) return current.map(panel => panel.key === key ? { ...panel, slot: target } : panel);
+      const movingOld = moving.slot;
+      return current.map(panel => {
+        if (panel.key === key) return { ...panel, slot: target };
+        if (panel.key === occupant.key) return { ...panel, slot: movingOld === 'center' ? 'center' : movingOld };
+        return panel;
+      });
+    });
+  }
+
+  async function unloadPanel(key: string) {
+    const panel = panels.find(item => item.key === key);
+    if (!panel) return;
+    panelControllers.current[key]?.abort();
+    delete panelControllers.current[key];
+    delete queuesRef.current[key];
+    if (!panels.some(item => item.key !== key && item.modelId === panel.modelId)) {
+      await api.unloadAgent(panel.modelId).catch(() => undefined);
+    }
+    setPanels(current => current.filter(item => item.key !== key));
+  }
+
+  function stopPanel(key: string) {
+    const panel = panels.find(item => item.key === key);
+    panelControllers.current[key]?.abort();
+    queuesRef.current[key] = [];
+    if (panel?.jobId) cancelAgent(panel.jobId).catch(() => undefined);
+    setPanels(current => current.map(item => item.key === key ? { ...item, status: 'cancelled', queued: [] } : item));
+  }
+
+  async function sendPanel(key: string, text: string) {
+    const panel = panelsRef.current.find(item => item.key === key);
+    if (!panel) return;
+    if (panel.status === 'running' || panel.status === 'starting') {
+      queuesRef.current[key] = [...(queuesRef.current[key] ?? []), text];
+      setPanels(current => current.map(item => item.key === key ? { ...item, queued: [...item.queued, text] } : item));
+      return;
+    }
+    const userMessage: PanelMessage = { role: 'user', content: text, created_at: new Date().toISOString() };
+    setPanels(current => current.map(item => item.key === key
+      ? { ...item, status: 'starting', content: '', prompt: text, messages: [...item.messages, userMessage], startedAt: Date.now(), elapsed: 0, error: undefined }
+      : item));
+    let knowledge = '';
+    if (panel.tools.includes('rag')) {
+      try {
+        const rag = await api.ragSearch(projectId, text, 3);
+        knowledge = (rag.hits ?? []).map(hit => `${hit.path}: ${hit.text}`).join('\n\n');
+      } catch { /* RAG unavailable */ }
+    }
+    const history = panel.messages.map(message => `${message.role === 'assistant' ? panel.label : 'User'}: ${message.content}`).join('\n\n');
+    const prompt = [knowledge ? `Project knowledge:\n${knowledge}` : '', history, `User: ${text}`].filter(Boolean).join('\n\n');
+    const controller = new AbortController();
+    panelControllers.current[key]?.abort();
+    panelControllers.current[key] = controller;
+    let full = '';
+    let thinking = '';
+    streamAgent({
+      modelId: panel.modelId, prompt, contextSize: panel.contextSize, systemPrompt: panel.systemPrompt,
+      skills: panel.skills, signal: controller.signal,
+      onEvent: (event, data) => {
+        if (event === 'start') setPanels(current => current.map(item => item.key === key ? { ...item, status: 'running', jobId: String(data.job_id ?? '') } : item));
+        if (event === 'thinking') {
+          thinking += String(data.token ?? '');
+          setPanels(current => current.map(item => item.key === key ? { ...item, thinking } : item));
+        }
+        if (event === 'token') {
+          full += String(data.token ?? '');
+          setPanels(current => current.map(item => item.key === key ? { ...item, content: full } : item));
+        }
+        if (event === 'done') {
+          const finalContent = limitWords(String(data.content ?? '') || full, panel.replyWords);
+          setPanels(current => current.map(item => item.key === key
+            ? { ...item, status: 'complete', thinking, content: finalContent, messages: [...item.messages, { role: 'assistant', content: finalContent, created_at: new Date().toISOString() }] }
+            : item));
+          const transcript = [...panel.messages, userMessage, { role: 'assistant' as const, content: finalContent, created_at: new Date().toISOString() }]
+            .map(message => `${message.role === 'assistant' ? panel.label : 'User'}: ${message.content}`).join('\n\n');
+          api.writeNote(projectId, noteName(panel.label), transcript).catch(() => undefined);
+          const queue = queuesRef.current[key] ?? [];
+          const next = queue.shift();
+          if (next !== undefined) {
+            queuesRef.current[key] = queue;
+            setPanels(current => current.map(item => item.key === key ? { ...item, queued: [...queue] } : item));
+            setTimeout(() => sendPanelRef.current(key, next), 250);
+          }
+        }
+        if (event === 'error') setPanels(current => current.map(item => item.key === key ? { ...item, status: 'error', error: String(data.message ?? 'error') } : item));
+        if (event === 'cancel') setPanels(current => current.map(item => item.key === key ? { ...item, status: 'cancelled' } : item));
+      }
+    }).catch(exc => {
+      if ((exc as Error).name !== 'AbortError') setPanels(current => current.map(item => item.key === key ? { ...item, status: 'error', error: String(exc) } : item));
+    }).finally(() => { delete panelControllers.current[key]; });
+  }
+
+  async function selectConversation(id: string) {
+    setActiveConversationId(id);
+    const data = await api.getConversation(id);
+    setMessages(data.messages);
+    setCenterActive('chat');
+    setExpanded(current => new Set(current).add('chat'));
+  }
+  async function createConversation() {
+    const conversation = await api.createConversation('New chat', projectId);
+    refreshConversations();
+    await selectConversation(conversation.id);
+  }
+  async function renameConversation(id: string, title: string) { await api.renameConversation(id, title); refreshConversations(); }
+  async function deleteConversation(id: string) {
+    await api.deleteConversation(id);
+    setConversations(current => current.filter(item => item.id !== id));
+    if (activeConversationId === id) { setActiveConversationId(null); setMessages([]); }
+  }
 
   async function sendChat(text: string) {
-    let id = activeId;
-    if (!id) { const c = await api.createConversation(text.slice(0, 60), projectId); id = c.id; setActiveId(id); await refresh(); }
-    else if (projectId) { await api.setConversationProject(id, projectId).catch(() => undefined); }
-    const userMsg: Message = { id: crypto.randomUUID(), conversation_id: id, role: 'user', content: text, created_at: new Date().toISOString() };
+    setError(null);
+    let id = activeConversationId;
+    if (!id) { const conversation = await api.createConversation(text.slice(0, 60), projectId); id = conversation.id; setActiveConversationId(id); refreshConversations(); }
+    const userMessage: Message = { id: crypto.randomUUID(), conversation_id: id, role: 'user', content: text, created_at: new Date().toISOString() };
     const assistantId = crypto.randomUUID();
     const assistant: Message = { id: assistantId, conversation_id: id, role: 'assistant', content: '', created_at: new Date().toISOString() };
-    setMessages(m => [...m, userMsg, assistant]);
-    setStreaming(true);
-    abort.current = new AbortController();
+    setMessages(current => [...current, userMessage, assistant]);
+    setStreaming(true); setChatComposer('');
+    chatAbort.current = new AbortController();
     try {
-      await streamChat({ conversationId: id, message: text, lane: selectedModel?.lane ?? 'docker-gpu', model: selectedModel?.model, mode, signal: abort.current.signal, onEvent: (event, data) => {
-        if (event === 'token') { const token = typeof data === 'string' ? data : String((data as { token?: string }).token ?? ''); setMessages(m => m.map(x => x.id === assistantId ? { ...x, content: x.content + token } : x)); }
-        if (event === 'error') setError(String(typeof data === 'string' ? data : (data as { message?: string }).message ?? data));
-      } });
-      await refresh();
-      await select(id);
-    } catch (e) { if ((e as Error).name !== 'AbortError') setError(String(e)); }
-    finally { setStreaming(false); abort.current = null; }
+      await streamChat({
+        conversationId: id, message: text, lane: residentModel?.lane ?? 'docker-gpu', model: residentModel?.model,
+        mode: gateMode, signal: chatAbort.current.signal,
+        onEvent: (event, data) => {
+          if (event === 'token') {
+            const token = typeof data === 'string' ? data : String((data as { token?: string }).token ?? '');
+            setMessages(current => current.map(message => message.id === assistantId ? { ...message, content: message.content + token } : message));
+          }
+          if (event === 'error') setError(String(typeof data === 'string' ? data : (data as { message?: string }).message ?? data));
+        }
+      });
+      refreshConversations();
+      await selectConversation(id);
+    } catch (exc) {
+      if ((exc as Error).name !== 'AbortError') setError(String(exc));
+    } finally { setStreaming(false); chatAbort.current = null; }
   }
 
-  function send(text: string) {
-    setError(null);
-    setComposer('');
-    const agent = agentTabs.find(tab => tab.key === target);
-    if (agent) { openTab(agent.key); runAgent(agent, text); return; }
-    void sendChat(text);
+  async function stopChat() { chatAbort.current?.abort(); if (activeConversationId) await cancelChat(activeConversationId); setStreaming(false); }
+
+  const openTab = (key: string) => { setCenterActive(key); setExpanded(current => { if (current.has(key)) return current; const next = new Set(current); next.add(key); return next; }); };
+
+  const panelProps = (panel: AgentPanel) => ({
+    panel, mode: appMode, projectId, conversations,
+    onHistory: (view: HistoryView) => updatePanel(panel.key, { history: view }),
+    onStop: () => stopPanel(panel.key),
+    onUnload: () => { void unloadPanel(panel.key); },
+    onSwap: () => swapPanel(panel.key),
+    onSend: (text: string) => sendPanel(panel.key, text),
+    onUpdate: (patch: Partial<AgentPanel>) => updatePanel(panel.key, patch),
+    onOpenConversation: (id: string) => { void selectConversation(id); }
+  });
+
+  const chatPanel = (
+    <section className="center-chat" aria-label="Resident chat">
+      <header className="center-chat__head">
+        <b>Chat</b>
+        <label className="sr-only" htmlFor="resident-model">Resident model</label>
+        <select id="resident-model" value={residentModelId} onChange={e => setResidentModelId(e.target.value)}>
+          {models.map(model => <option key={model.id} value={model.id}>{model.label}</option>)}
+        </select>
+        {activeConversationId && <span className="status">{conversations.find(item => item.id === activeConversationId)?.title}</span>}
+      </header>
+      <div className="messages" aria-live="polite"><div className="column">
+        {messages.length === 0 && <div className="empty"><h1>Chat</h1><p>Resident chat. Use the left and right panels for model-specific chats.</p></div>}
+        {messages.map((message, index) => (
+          <MessageView key={message.id} message={message} onRegenerate={message.role === 'assistant' && index === messages.length - 1 ? () => { const lastUser = [...messages].reverse().find(item => item.role === 'user'); if (lastUser) { setMessages(current => current.slice(0, -1)); void sendChat(lastUser.content); } } : undefined} onEdit={message.role === 'user' ? async content => { await sendChat(content); } : undefined} />
+        ))}
+        {error && <div role="alert" className="status btn--danger">{error}</div>}
+      </div></div>
+      <form className="panel-composer" onSubmit={e => { e.preventDefault(); if (chatComposer.trim() && !streaming) void sendChat(chatComposer.trim()); }}>
+        <label className="sr-only" htmlFor="chat-composer">Message chat</label>
+        <textarea id="chat-composer" rows={2} value={chatComposer} onChange={e => setChatComposer(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (chatComposer.trim() && !streaming) void sendChat(chatComposer.trim()); } }} placeholder="Message the resident chat…" />
+        {streaming ? <button type="button" className="btn btn--danger" onClick={() => void stopChat()}>Stop</button> : <button type="submit" className="btn btn--primary" disabled={!chatComposer.trim()}>Send</button>}
+      </form>
+    </section>
+  );
+
+  function renderCenter(key: string) {
+    if (key === 'doc') {
+      return <DocumentPanel doc={doc} onDoc={setDoc} split={docSplit} onSplit={setDocSplit} agents={panels} activeAgentKey={leftPanel?.key} projectName={projectName} onOpenTab={openTab} onStartBuild={() => { setChatComposer(doc); setCenterActive('chat'); setExpanded(current => new Set(current).add('chat')); }} onSendToComposer={() => setChatComposer(doc)} />;
+    }
+    if (key === 'chat') return chatPanel;
+    const panel = panels.find(item => item.key === key);
+    return panel ? <AgentPanelView {...panelProps(panel)} /> : null;
   }
 
-  async function stop() { abort.current?.abort(); if (activeId) await cancelChat(activeId); setStreaming(false); }
-
-  function runAgent(tab: AgentTab, prompt: string) {
-    agentControllers.current[tab.key]?.abort();
-    const controller = new AbortController();
-    agentControllers.current[tab.key] = controller;
-    setAgentTabs(current => current.map(item => item.key === tab.key
-      ? { ...item, prompt, content: '', thinking: '', error: undefined, status: 'starting', startedAt: Date.now(), elapsed: 0, jobId: undefined }
-      : item));
-    streamAgent({
-      modelId: tab.modelId,
-      prompt,
-      contextSize: tab.contextSize,
-      systemPrompt: tab.systemPrompt,
-      skills: tab.skills,
-      signal: controller.signal,
-      onEvent: (event, data) => {
-        if (event === 'start') setAgentTabs(current => current.map(item => item.key === tab.key ? { ...item, jobId: String(data.job_id ?? ''), status: 'running' } : item));
-        if (event === 'token') setAgentTabs(current => current.map(item => item.key === tab.key ? { ...item, content: item.content + String(data.token ?? '') } : item));
-        if (event === 'thinking') setAgentTabs(current => current.map(item => item.key === tab.key ? { ...item, thinking: (item.thinking ?? '') + String(data.token ?? '') } : item));
-        if (event === 'done') setAgentTabs(current => current.map(item => item.key === tab.key ? { ...item, status: 'complete', content: item.content || String(data.content ?? '') } : item));
-        if (event === 'error') setAgentTabs(current => current.map(item => item.key === tab.key ? { ...item, status: 'error', error: String(data.message ?? 'error') } : item));
-        if (event === 'cancel') setAgentTabs(current => current.map(item => item.key === tab.key ? { ...item, status: 'cancelled' } : item));
-      }
-    }).catch(err => {
-      if ((err as Error).name !== 'AbortError') setAgentTabs(current => current.map(item => item.key === tab.key ? { ...item, status: 'error', error: String(err) } : item));
-    }).finally(() => { delete agentControllers.current[tab.key]; });
-  }
-
-  async function stopAgent(tab: AgentTab) {
-    agentControllers.current[tab.key]?.abort();
-    if (tab.jobId) await cancelAgent(tab.jobId).catch(() => undefined);
-    setAgentTabs(current => current.map(item => item.key === tab.key ? { ...item, status: 'cancelled' } : item));
-  }
-
-  async function loadAgent(config: AgentConfigInput): Promise<LoadResult> {
-    const result = await api.loadAgent({ model_id: config.modelId, context_size: config.contextSize })
-      .catch(e => ({ ok: false, error: String(e) }) as LoadResult);
-    if (!result.ok) return result;
-    const key = `agent-${config.modelId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const tab: AgentTab = { key, ...config, prompt: '', content: '', status: 'idle', startedAt: Date.now(), elapsed: 0 };
-    setAgentTabs(current => [...current, tab]);
-    openTab(key);
-    return result;
-  }
-
-  function unloadAgent(key: string) {
-    agentControllers.current[key]?.abort();
-    delete agentControllers.current[key];
-    setAgentTabs(current => current.filter(tab => tab.key !== key));
-    setExpanded(current => { const next = new Set(current); next.delete(key); return next; });
-    setActiveTab(current => current === key ? 'chat' : current);
-  }
-
-  function startBuild() {
-    setMode('BUILD');
-    setComposer(doc);
-    setTarget('chat');
-    openTab('chat');
-  }
-
-  function openTab(key: string) {
-    setActiveTab(key);
-    setExpanded(current => { if (current.has(key)) return current; const next = new Set(current); next.add(key); return next; });
-  }
-
-  function togglePanel(key: string) {
-    setExpanded(current => { const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next; });
-  }
-
-  const panelKeys = useMemo(() => ['doc', 'chat', ...agentTabs.map(tab => tab.key)], [agentTabs]);
-
-  function panelLabel(key: string) {
+  function centerTitle(key: string) {
     if (key === 'doc') return 'Document';
     if (key === 'chat') return 'Chat';
-    return agentTabs.find(tab => tab.key === key)?.label ?? key;
+    return panels.find(panel => panel.key === key)?.label ?? key;
   }
 
-  function panelDot(key: string) {
-    const tab = agentTabs.find(item => item.key === key);
-    if (!tab) return null;
-    const tone = tab.status === 'running' || tab.status === 'starting' ? 'agent-dot--up' : tab.status === 'error' ? 'agent-dot--down' : 'agent-dot--idle';
+  function centerDot(key: string) {
+    const panel = panels.find(item => item.key === key);
+    if (!panel) return null;
+    const tone = panel.status === 'running' || panel.status === 'starting' ? 'agent-dot--up' : panel.status === 'error' ? 'agent-dot--down' : 'agent-dot--idle';
     return <span className={`agent-dot ${tone}`} />;
   }
 
-  const chatPanel = (
-    <section className="messages" aria-live="polite"><div className="column">
-      {messages.length === 0 && <div className="empty"><h1>DevUI</h1><p>One project. Resident chat plus loaded agents. Everything sends from the composer below.</p></div>}
-      {messages.map((m, i) => <MessageView key={m.id} message={m} onRegenerate={m.role === 'assistant' && i === messages.length - 1 ? () => { const lastUser = [...messages].reverse().find(x => x.role === 'user'); if (lastUser) { setMessages(ms => ms.slice(0, -1)); void send(lastUser.content); } } : undefined} onEdit={m.role === 'user' ? async content => { await sendChat(content); } : undefined} />)}
-      {error && <div role="alert" className="status btn--danger">{error}</div>}
-    </div></section>
-  );
-
-  function panelContent(key: string) {
-    if (key === 'doc') {
-      return (
-        <DocumentPanel
-          doc={doc}
-          onDoc={setDoc}
-          split={docSplit}
-          onSplit={setDocSplit}
-          agents={agentTabs}
-          activeAgentKey={agentTabs.find(tab => tab.key === target)?.key}
-          projectName={projectName}
-          onOpenTab={openTab}
-          onStartBuild={startBuild}
-          onSendToComposer={() => setComposer(doc)}
-        />
-      );
-    }
-    if (key === 'chat') return chatPanel;
-    const tab = agentTabs.find(item => item.key === key);
-    return tab ? <AgentView tab={tab} onStop={() => stopAgent(tab)} /> : null;
+  if (screen === 'landing') {
+    return (
+      <div className="app app--landing" data-theme={theme} data-text={textSize}>
+        <LandingPage projects={projects} status={status} last={lastSession} busy={busy} onResume={resumeSession} onStart={startSession} />
+        <DebugDrawer />
+      </div>
+    );
   }
 
+  const leftColumn = layout.leftOpen ? `${layout.leftWidth}px` : '36px';
+  const rightColumn = layout.rightOpen ? `${layout.rightWidth}px` : '36px';
+
   return (
-    <div className="app" data-sidebar={sidebarOpen} data-theme={theme} data-text={textSize}>
-      <Sidebar conversations={conversations} activeId={activeId} open={sidebarOpen} onNew={create} onSelect={select} onRename={rename} onDelete={remove} onToggle={() => setSidebarOpen(v => !v)} onSettings={() => setSettingsOpen(true)} />
-      <main className="main">
-        <header className="toolbar">
-          <button className="btn btn--icon" aria-label="Toggle sidebar" onClick={() => setSidebarOpen(v => !v)}>☰</button>
-          <div className="toolbar__title">{activeTab === 'doc' ? 'Shared document' : active?.title ?? 'New chat'}</div>
-          <ProjectPicker value={projectId} onChange={setProjectId} />
-          <span className="status">health: {health}</span>
-          <button className="btn btn--icon" aria-label="Settings" title="Settings" onClick={() => setSettingsOpen(true)}>⚙</button>
-        </header>
-
-        {centerMode === 'tabbed' ? (
-          <>
-            <nav className="agent-tabs" aria-label="Document, chat and agent streams">
-              <button className={activeTab === 'doc' ? 'active' : ''} onClick={() => openTab('doc')}>Document</button>
-              <button className={activeTab === 'chat' ? 'active' : ''} onClick={() => openTab('chat')}>Chat</button>
-              {agentTabs.map(tab => (
-                <button key={tab.key} className={activeTab === tab.key ? 'active' : ''} onClick={() => openTab(tab.key)}>
-                  <span className={`agent-dot ${tab.status === 'running' || tab.status === 'starting' ? 'agent-dot--up' : tab.status === 'error' ? 'agent-dot--down' : 'agent-dot--idle'}`} />
-                  {tab.label}
-                </button>
-              ))}
-            </nav>
-            {panelContent(activeTab)}
-          </>
-        ) : centerMode === 'split' ? (
-          <div className="center-split" aria-label="Split center view">
-            {panelKeys.map(key => (
-              <section key={key} className="center-panel center-panel--split" aria-label={panelLabel(key)}>
-                <header className="center-panel__head">
-                  <span className="center-panel__label">{panelDot(key)}{panelLabel(key)}</span>
-                </header>
-                <div className="center-panel__body">{panelContent(key)}</div>
-              </section>
-            ))}
-          </div>
-        ) : (
-          <div className="center-accordion" aria-label="Accordion center view">
-            {panelKeys.map(key => {
-              const isOpen = expanded.has(key);
-              return (
-                <section key={key} className="center-panel center-panel--accordion">
-                  <button className="center-panel__head" aria-expanded={isOpen} onClick={() => togglePanel(key)}>
-                    <span className="center-panel__chevron">{isOpen ? '▾' : '▸'}</span>
-                    <span className="center-panel__label">{panelDot(key)}{panelLabel(key)}</span>
-                  </button>
-                  {isOpen && <div className="center-panel__body">{panelContent(key)}</div>}
-                </section>
-              );
-            })}
-          </div>
-        )}
-
-        <GatePanel />
-        <JobPanel />
-        <ChatInput
-          value={composer}
-          onChange={setComposer}
-          disabled={busy}
-          streaming={busy}
-          targets={targets}
-          target={target}
-          onTarget={setTarget}
-          onSend={send}
-          onStop={() => {
-            if (targetAgent && agentBusy) void stopAgent(targetAgent);
-            else if (activeAgent && (activeAgent.status === 'running' || activeAgent.status === 'starting')) void stopAgent(activeAgent);
-            else void stop();
-          }}
-        />
-      </main>
-
-      <AgentSidebar
-        mode={mode}
-        open={agentOpen}
-        models={models}
-        modelId={modelId}
-        agents={agentTabs}
-        activeTab={activeTab}
+    <div className="app app--shell" data-theme={theme} data-text={textSize}>
+      <TopBar
         projectName={projectName}
-        onMode={setMode}
-        onModel={setModelId}
-        onAdd={() => setAddOpen(true)}
-        onOpenTab={openTab}
-        onUnload={unloadAgent}
-        onToggle={() => setAgentOpen(value => !value)}
+        mode={appMode}
+        gateMode={gateMode}
+        health={health}
+        busy={busy}
+        onGateMode={setGateMode}
+        onLoadModel={openLoadModel}
+        onSettings={() => setSettingsOpen(true)}
+        onReset={resetUI}
+        onLeave={() => { void leave(); }}
+        onDone={() => { void done(); }}
       />
 
+      {appMode === 'briefing' ? (
+        <BriefingRoom sessionId={sessionId} projectId={projectId} projectName={projectName} models={briefingModels} queueMode={layout.queueMode} />
+      ) : (
+        <div className="shell" style={{ gridTemplateColumns: `${leftColumn} minmax(0, 1fr) ${rightColumn}` }}>
+          <Slot side="left" width={layout.leftWidth} open={layout.leftOpen} label="Left" onWidth={width => setLayout(current => ({ ...current, leftWidth: width }))} onToggle={() => setLayout(current => ({ ...current, leftOpen: !current.leftOpen }))} onDropPanel={key => movePanel(key, 'left')}>
+            {leftPanel ? <AgentPanelView {...panelProps(leftPanel)} /> : <ConversationsPanel conversations={conversations} activeId={activeConversationId} onNew={() => { void createConversation(); }} onSelect={id => { void selectConversation(id); }} onRename={(id, title) => { void renameConversation(id, title); }} onDelete={id => { void deleteConversation(id); }} />}
+          </Slot>
+
+          <main className="center">
+            {centerMode === 'tabbed' ? (
+              <>
+                <nav className="agent-tabs" aria-label="Center views">
+                  {centerKeys.map(key => (
+                    <button key={key} className={effectiveCenter === key ? 'active' : ''} onClick={() => openTab(key)}>
+                      {centerDot(key)}{centerTitle(key)}
+                    </button>
+                  ))}
+                </nav>
+                {renderCenter(effectiveCenter)}
+              </>
+            ) : centerMode === 'split' ? (
+              <div className="center-split" aria-label="Split center view">
+                {centerKeys.map(key => (
+                  <section key={key} className="center-panel center-panel--split" aria-label={centerTitle(key)}>
+                    <header className="center-panel__head"><span className="center-panel__label">{centerDot(key)}{centerTitle(key)}</span></header>
+                    <div className="center-panel__body">{renderCenter(key)}</div>
+                  </section>
+                ))}
+              </div>
+            ) : (
+              <div className="center-accordion" aria-label="Accordion center view">
+                {centerKeys.map(key => {
+                  const isOpen = expanded.has(key);
+                  return (
+                    <section key={key} className="center-panel center-panel--accordion">
+                      <button className="center-panel__head" aria-expanded={isOpen} onClick={() => setExpanded(current => { const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next; })}>
+                        <span className="center-panel__chevron">{isOpen ? '▾' : '▸'}</span>
+                        <span className="center-panel__label">{centerDot(key)}{centerTitle(key)}</span>
+                      </button>
+                      {isOpen && <div className="center-panel__body">{renderCenter(key)}</div>}
+                    </section>
+                  );
+                })}
+              </div>
+            )}
+            <GatePanel />
+            <JobPanel />
+          </main>
+
+          <Slot side="right" width={layout.rightWidth} open={layout.rightOpen} label="Right" onWidth={width => setLayout(current => ({ ...current, rightWidth: width }))} onToggle={() => setLayout(current => ({ ...current, rightOpen: !current.rightOpen }))} onDropPanel={key => movePanel(key, 'right')}>
+            {rightPanel ? <AgentPanelView {...panelProps(rightPanel)} /> : (
+              <section className="panel-surface slot-empty">
+                <h3>Right panel</h3>
+                <p className="muted">Drop a model here, or load one and choose Right.</p>
+                <button className="btn btn--primary" onClick={openLoadModel}>＋ Load model</button>
+              </section>
+            )}
+          </Slot>
+        </div>
+      )}
+
       <SettingsPanel open={settingsOpen} theme={theme} textSize={textSize} centerMode={centerMode} projectId={projectId} onTheme={setTheme} onTextSize={setTextSize} onCenterMode={setCenterMode} onClose={() => setSettingsOpen(false)} />
-      <AddModelPanel open={addOpen} initialModel={selectedModel} onLoad={loadAgent} onClose={() => setAddOpen(false)} />
+      <ModelConfigPanel
+        open={loadOpen}
+        mode={appMode}
+        existing={appMode === 'briefing' ? briefingModels : panelConfigs}
+        submitLabel={loadTarget ? 'Swap' : 'Load'}
+        onClose={() => { setLoadOpen(false); setLoadTarget(null); }}
+        onSave={addModel}
+      />
       <DebugDrawer />
     </div>
   );
