@@ -127,6 +127,7 @@ export function LandingPage({ projects, status, last, busy, onCreateProject, onR
             <span className={`chip ${lastMissing ? 'chip--warn' : ''}`}>{lastMissing ? `${lastMissing} not loaded` : 'models ready'}</span>
           </div>
           <p className="landing__models">{last.panels.map(panel => panel.label).join(' · ') || 'No panels saved'}</p>
+          <p className="hint">This is only a shortcut. It does not block starting a new session below.</p>
           {lastMissing > 0 && (
             <label className="check">
               <input type="checkbox" checked={rewarm} onChange={e => setRewarm(e.target.checked)} />
@@ -245,10 +246,14 @@ export function LandingPage({ projects, status, last, busy, onCreateProject, onR
         )}
 
         <div className="landing__actions">
-          <button className="btn btn--primary" onClick={start} disabled={busy || !projectId || configs.length === 0}>
+          <button className="btn btn--primary" onClick={start} disabled={busy || !projectId}>
             {busy ? 'Warming models…' : 'Load project'}
           </button>
-          <span className="hint">Load warms each model in the background and builds the room.</span>
+          <span className="hint">
+            {configs.length === 0
+              ? (mode === 'roleplay' ? 'Add at least one character before loading.' : 'Add at least one model before loading.')
+              : 'Load warms each model in the background and builds the room.'}
+          </span>
         </div>
         {error && <p role="alert" className="status btn--danger">{error}</p>}
       </section>
