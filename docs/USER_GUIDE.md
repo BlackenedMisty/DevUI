@@ -28,7 +28,7 @@ The app opens on the landing page:
 1. **Continue last session?** appears when the server has an active or left session. It shows the project, mode, models and whether they are still loaded.
    - **Resume** restores the room; tick **Re-warm** first if models are no longer loaded.
 2. **New session**:
-   - **Project** — chosen once and locked until **Leave** or **Done**. **＋ New project** creates one from name, id, path, remote and branch.
+   - **Project** — chosen once and locked until **Leave** or **Done**. **＋ New project** creates one from name, path, remote and branch. The project id is optional; leave it blank and the server generates a unique slug from the name.
    - **Mode** — **Interactive** or **Briefing**.
    - **Models** — **＋ Add model** for each model. Set its context, role, skills, tools, reply length and placement.
    - **Load project** warms every chosen model on its lane and builds the room.

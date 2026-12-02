@@ -191,8 +191,9 @@ export function LandingPage({ projects, status, last, busy, onCreateProject, onR
             <label>Name
               <input value={createForm.name} onChange={e => setCreateForm({ ...createForm, name: e.target.value, project_id: createForm.project_id || e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') })} placeholder="Beluchis Pizza" />
             </label>
-            <label>Project id
-              <input value={createForm.project_id} onChange={e => setCreateForm({ ...createForm, project_id: e.target.value })} placeholder="beluchis" />
+            <label>Project id (optional)
+              <input value={createForm.project_id} onChange={e => setCreateForm({ ...createForm, project_id: e.target.value })} placeholder="auto from name" />
+              <small>Leave blank and the server generates a unique slug.</small>
             </label>
             <label>Path
               <input value={createForm.path} onChange={e => setCreateForm({ ...createForm, path: e.target.value })} placeholder="/opt/dev/VibeCoding/Beluchis_pizza" />
@@ -204,7 +205,7 @@ export function LandingPage({ projects, status, last, busy, onCreateProject, onR
             {createError && <p role="alert" className="status btn--danger">{createError}</p>}
             <div className="project-modal__actions">
               <button className="btn" onClick={() => setCreating(false)}>Cancel</button>
-              <button className="btn btn--primary" onClick={createProject} disabled={!createForm.name.trim() || !createForm.project_id.trim() || !createForm.path.trim()}>Create</button>
+              <button className="btn btn--primary" onClick={createProject} disabled={!createForm.name.trim() || !createForm.path.trim()}>Create</button>
             </div>
           </div>
         </div>

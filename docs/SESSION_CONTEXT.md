@@ -67,7 +67,7 @@ DevUI grew from an empty scaffold into a working local developer chat/job runner
 
 ## Tests
 
-- Backend: **29 passed**.
+- Backend: **31 passed**.
 - Frontend: typecheck, test, build pass.
 - Template: `next build` passes.
 - Client Center: `next build` passes.

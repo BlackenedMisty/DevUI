@@ -43,21 +43,43 @@ def _ctx(project: dict) -> dict:
 async def projects():
     return {"projects": [{k: p.get(k) for k in ("project_id", "name", "path", "remote", "branch")} for p in _projects()]}
 
+def _slugify(value: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", (value or "").lower()).strip("-")[:60]
+    if len(slug) < 2:
+        slug = "project"
+    return slug
+
+
+def _unique_slug(base: str, items: list[dict]) -> str:
+    existing = {str(item.get("project_id")) for item in items}
+    slug = base
+    index = 2
+    while slug in existing:
+        suffix = f"-{index}"
+        slug = f"{base[:60 - len(suffix)]}{suffix}"
+        index += 1
+    return slug
+
+
 @router.post("")
 async def create_project(body: dict):
-    project_id = str(body.get("project_id", "")).strip()
-    name = str(body.get("name", "")).strip() or project_id
     raw_path = str(body.get("path", "")).strip()
-    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,60}", project_id):
-        raise HTTPException(400, "project_id must be lowercase slug")
     if not raw_path:
         raise HTTPException(400, "path is required")
     root = Path(raw_path).expanduser().resolve()
     if not root.is_dir():
         raise HTTPException(400, f"path does not exist: {root}")
+    raw_id = str(body.get("project_id", "")).strip()
+    name = str(body.get("name", "")).strip() or raw_id or root.name
     items = _projects()
-    if any(item.get("project_id") == project_id for item in items):
-        raise HTTPException(409, "project_id already exists")
+    if raw_id:
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,60}", raw_id):
+            raise HTTPException(400, "project_id must be a lowercase slug")
+        if any(item.get("project_id") == raw_id for item in items):
+            raise HTTPException(409, "project_id already exists")
+        project_id = raw_id
+    else:
+        project_id = _unique_slug(_slugify(name), items)
     item = {
         "project_id": project_id,
         "name": name,
