@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
+
+_CACHE: dict[str, Any] = {"at": 0.0, "items": []}
 
 
 def _roots() -> list[Path]:
@@ -20,7 +23,10 @@ def _roots() -> list[Path]:
         base = Path(raw).expanduser()
         if not base.is_dir():
             continue
-        roots.extend([base, base / "skills", base / "agents", base / "tools"])
+        roots.extend([base / "skills", base / "agent-skills" / "skills"])
+        plugins = base / "plugins"
+        if plugins.is_dir():
+            roots.extend(child / "skills" for child in plugins.glob("*") if (child / "skills").is_dir())
     resolved: list[Path] = []
     for root in roots:
         path = Path(root).expanduser()
@@ -30,13 +36,28 @@ def _roots() -> list[Path]:
 
 
 def list_skills() -> list[dict[str, Any]]:
-    found = []
+    if _CACHE["items"] and time.time() - float(_CACHE["at"]) < 60:
+        return _CACHE["items"]
+    found: dict[str, dict[str, Any]] = {}
     for root in _roots():
         if not root.exists():
             continue
-        for path in sorted(root.glob("*/SKILL.md")):
-            found.append({"id": path.parent.name, "name": path.parent.name, "path": str(path), "description": _description(path)})
-    return found
+        for path in sorted(root.rglob("SKILL.md")):
+            skill_id = path.parent.name
+            if skill_id in found:
+                continue
+            found[skill_id] = {
+                "id": skill_id, "name": skill_id, "path": str(path),
+                "description": _description(path), "source": str(root),
+            }
+            if len(found) >= 4000:
+                break
+        if len(found) >= 4000:
+            break
+    items = sorted(found.values(), key=lambda item: item["id"].lower())
+    _CACHE["at"] = time.time()
+    _CACHE["items"] = items
+    return items
 
 
 def _description(path: Path) -> str:
@@ -45,18 +66,27 @@ def _description(path: Path) -> str:
     except OSError:
         return ""
     for line in lines:
-        if line.strip() and not line.startswith("#"):
-            return line.strip()[:200]
+        text = line.strip()
+        if not text or text.startswith("#"):
+            continue
+        if text in {"---", "***", "___"} or set(text) <= set("-*_ "):
+            continue
+        lowered = text.lower()
+        if lowered.startswith("description:"):
+            return text.partition(":")[2].strip().strip('"').strip("'")[:200]
+        if lowered.startswith(("name:", "license:", "metadata:", "version:")):
+            continue
+        return text[:200]
     return ""
 
 
 def read_skill(skill_id: str) -> dict[str, Any] | None:
     if not skill_id or "/" in skill_id or ".." in skill_id:
         return None
-    for root in _roots():
-        path = root / skill_id / "SKILL.md"
-        if path.is_file():
-            return {"id": skill_id, "name": skill_id, "path": str(path), "content": path.read_text(encoding="utf-8")}
+    for skill in list_skills():
+        if skill["id"] == skill_id:
+            path = Path(skill["path"])
+            return {"id": skill_id, "name": skill_id, "path": str(path), "content": path.read_text(encoding="utf-8", errors="replace")}
     return None
 
 

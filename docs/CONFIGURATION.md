@@ -236,6 +236,21 @@ Each skill directory contains `SKILL.md`.
 API: `GET /api/skills`, `GET /api/skills/{id}`, `GET /api/skills/search?q=`.
 Tools: `skills.list`, `skill.read`.
 
+Skill roots are recursive and include the configured roots plus any existing:
+`<always>/skills`, `<always>/agent-skills/skills`, and `<always>/plugins/*/skills`. Duplicate ids are collapsed; the list is cached for 60 seconds. On this machine that exposes ~1,100 skills.
+
+## Prompts
+
+`GET /api/prompts?q=&limit=`, `GET /api/prompts/{id}` expose prompt/command files from the shared roots:
+
+- `<always>/prompts`
+- `<always>/commands`
+- `<always>/agent-skills/prompts`
+- `<always>/agent-skills/commands`
+- `<always>/.claude/commands`, `<always>/.gemini/commands`
+
+Supported: `.md`, `.toml`, `.txt`, `.yaml`, `.yml`, `.json`. On this machine that exposes ~600 prompts/commands. The model config page can search them and fill the system prompt with one click.
+
 ## Client Center database
 
 - Postgres: `client-center-postgres`, `127.0.0.1:5445`

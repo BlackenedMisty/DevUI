@@ -8,6 +8,7 @@ DevUI Phase 1–7 complete; P8–P11 implemented/partial.
 - Project notes in `<project>/notes/`; `GET/PUT/DELETE /api/projects/{id}/notes`; project files at `/api/projects/{id}/files` and `/file`. Notes/per-model transcripts auto-save.
 - `POST /api/client/notify-done` records a completed session as a Client Center communication when the project path maps to a client.
 - Always-available read roots: `/mnt/ssd-state/AI_SHARE` and `~/dev/github` for skills/agents/tools.
+- Landing **＋ New project** creates a project in place. Model picker filters by runtime (`docker-gpu`/`docker-cpu`/`nas`) and text search. Config page searches ~1,100 skills and ~600 prompt/command files; using a prompt fills the system prompt.
 - Backend FastAPI `/health`, conversations, chat SSE native Ollama `/api/chat`, cancel, `/api/embed`, ollama servers/pull, system, metrics, config, CC job-store helpers.
 - **P5 tool harness:** registry, dispatcher, profiles, allowlist, path containment, secret denylist, write diff, execFile-only, budgets, audit, gates, stop/resume, gate UI. 29 backend tests pass.
 - **P6 Client Center:** minimal CC schema, request/job state, `/api/client/*`, `/api/developer/*`, request intake/sync/approve/reply, CC request UI.

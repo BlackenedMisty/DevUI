@@ -28,7 +28,7 @@ The app opens on the landing page:
 1. **Continue last session?** appears when the server has an active or left session. It shows the project, mode, models and whether they are still loaded.
    - **Resume** restores the room; tick **Re-warm** first if models are no longer loaded.
 2. **New session**:
-   - **Project** — chosen once and locked until **Leave** or **Done**.
+   - **Project** — chosen once and locked until **Leave** or **Done**. **＋ New project** creates one from name, id, path, remote and branch.
    - **Mode** — **Interactive** or **Briefing**.
    - **Models** — **＋ Add model** for each model. Set its context, role, skills, tools, reply length and placement.
    - **Load project** warms every chosen model on its lane and builds the room.
@@ -74,7 +74,7 @@ The project is only selected here. To change projects, press **Leave** or **Done
 ## Adding a model
 
 1. Press **＋ Load model**.
-2. Pick a model, then **Use**.
+2. Pick a model. Filter by **runtime** (`docker-gpu`, `docker-cpu`, `nas`) or search by name, role or lane, then **Use**.
 3. Configure:
    - **Context size** — defaults to the model's `num_ctx`.
    - **System prompt / role**.
@@ -82,7 +82,8 @@ The project is only selected here. To change projects, press **Leave** or **Done
    - **Turn count** (Briefing): blank = unlimited.
    - **Reply length (words)** — the model keeps its token budget but rewrites to fit the word target.
    - **Text colour** (Briefing) and **colour target** — text (default) or name.
-   - **Skills** — OpenCode-style skills from `/api/skills`.
+   - **Prompts** — search the shared prompt/command library and **use** one to fill the system prompt.
+   - **Skills** — search the shared skill library (AI_SHARE, `~/dev/github/agent-skills/plugins`). Select any number.
    - **Tools** — RAG knowledge, project files, web browser, git status.
 4. **Load** warms the model on its lane (`POST /api/agents/load`).
 

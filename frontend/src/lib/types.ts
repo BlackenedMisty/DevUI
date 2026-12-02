@@ -100,6 +100,14 @@ export interface NoteFile {
   updated_at?: string;
 }
 
+export interface PromptFile {
+  id: string;
+  name: string;
+  file?: string;
+  source?: string;
+  description?: string;
+}
+
 export interface Conversation {
   id: string;
   title: string;

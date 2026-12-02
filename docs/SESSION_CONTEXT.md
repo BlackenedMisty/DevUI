@@ -28,6 +28,7 @@ DevUI grew from an empty scaffold into a working local developer chat/job runner
 - center Document/Chat/agent panels with Tabbed, Split and Accordion view modes; shared document editor
 - Settings: OpenCode Dark, VS Code Dark, Desktop Light; Small/Normal/Large text; center view; Git
 - `devui.sessions` persistence and `notes/` project notes; `POST /api/agents/unload`; always roots `/mnt/ssd-state/AI_SHARE` and `~/dev/github`
+- landing project creation; model runtime/text filters; shared prompt library API and skill search; ~1,100 skills and ~600 prompts exposed from the two directories
 
 ## Repos
 

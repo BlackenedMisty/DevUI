@@ -160,6 +160,12 @@ export default function App() {
   useEffect(() => { writeStored(STORAGE.doc, doc); }, [doc]);
   useEffect(() => { writeStored(STORAGE.docSplit, docSplit); }, [docSplit]);
 
+  async function createProject(data: { project_id: string; name: string; path: string; remote?: string; branch?: string }) {
+    const item = await api.createProject(data);
+    setProjects(current => [...current, item]);
+    return item;
+  }
+
   function refreshLast() { api.sessionsLast().then(data => setLastSession(data.session)).catch(() => undefined); }
   function refreshStatus() { api.modelsStatus().then(data => setStatus(data.models ?? [])).catch(() => undefined); }
   function refreshConversations() { api.listConversations().then(setConversations).catch(() => undefined); }
@@ -534,7 +540,7 @@ export default function App() {
   if (screen === 'landing') {
     return (
       <div className="app app--landing" data-theme={theme} data-text={textSize}>
-        <LandingPage projects={projects} status={status} last={lastSession} busy={busy} onResume={resumeSession} onStart={startSession} />
+        <LandingPage projects={projects} status={status} last={lastSession} busy={busy} onCreateProject={createProject} onResume={resumeSession} onStart={startSession} />
         <DebugDrawer />
       </div>
     );

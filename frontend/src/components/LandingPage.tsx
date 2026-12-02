@@ -15,12 +15,16 @@ interface Props {
   status: ModelStatus[];
   last: SessionRecord | null;
   busy: boolean;
+  onCreateProject: (data: { project_id: string; name: string; path: string; remote?: string; branch?: string }) => Promise<Project>;
   onResume: (session: SessionRecord, rewarm: boolean) => Promise<{ ok: boolean; error?: string }>;
   onStart: (args: StartArgs) => Promise<{ ok: boolean; error?: string }>;
 }
 
-export function LandingPage({ projects, status, last, busy, onResume, onStart }: Props) {
+export function LandingPage({ projects, status, last, busy, onCreateProject, onResume, onStart }: Props) {
   const [projectId, setProjectId] = useState(projects[0]?.project_id ?? '');
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const [createForm, setCreateForm] = useState({ name: '', project_id: '', path: '', remote: 'origin', branch: 'main' });
   const [mode, setMode] = useState<AppMode>('interactive');
   const [configs, setConfigs] = useState<PanelConfigInput[]>([]);
   const [queueMode, setQueueMode] = useState<QueueMode>('free');
@@ -42,6 +46,18 @@ export function LandingPage({ projects, status, last, busy, onResume, onStart }:
 
   function removeConfig(index: number) {
     setConfigs(current => current.filter((_, i) => i !== index));
+  }
+
+  async function createProject() {
+    setCreateError('');
+    try {
+      const project = await onCreateProject(createForm);
+      setProjectId(project.project_id);
+      setCreating(false);
+      setCreateForm({ name: '', project_id: '', path: '', remote: 'origin', branch: 'main' });
+    } catch (exc) {
+      setCreateError(String(exc));
+    }
   }
 
   async function start() {
@@ -97,13 +113,16 @@ export function LandingPage({ projects, status, last, busy, onResume, onStart }:
       <section className="landing__card" aria-label="New session">
         <h2>New session</h2>
         <div className="landing__row">
-          <label className="config-field">
+          <div className="config-field">
             <span>Project — selected once</span>
-            <select value={projectId} onChange={e => setProjectId(e.target.value)}>
-              {projects.map(project => <option key={project.project_id} value={project.project_id}>{project.name}</option>)}
-            </select>
+            <div className="project-create-row">
+              <select value={projectId} onChange={e => setProjectId(e.target.value)}>
+                {projects.map(project => <option key={project.project_id} value={project.project_id}>{project.name}</option>)}
+              </select>
+              <button className="btn" onClick={() => setCreating(true)}>＋ New project</button>
+            </div>
             <small>Locked until you press Leave or Done.</small>
-          </label>
+          </div>
           <div className="config-field">
             <span>Mode</span>
             <div className="segmented" role="group" aria-label="Room mode">
@@ -164,6 +183,32 @@ export function LandingPage({ projects, status, last, busy, onResume, onStart }:
         onClose={() => setAdding(false)}
         onSave={config => { addConfig(config); return { ok: true }; }}
       />
+
+      {creating && (
+        <div className="project-modal" role="dialog" aria-modal="true" aria-label="New project">
+          <div className="project-modal__inner">
+            <h3>New project</h3>
+            <label>Name
+              <input value={createForm.name} onChange={e => setCreateForm({ ...createForm, name: e.target.value, project_id: createForm.project_id || e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') })} placeholder="Beluchis Pizza" />
+            </label>
+            <label>Project id
+              <input value={createForm.project_id} onChange={e => setCreateForm({ ...createForm, project_id: e.target.value })} placeholder="beluchis" />
+            </label>
+            <label>Path
+              <input value={createForm.path} onChange={e => setCreateForm({ ...createForm, path: e.target.value })} placeholder="/opt/dev/VibeCoding/Beluchis_pizza" />
+            </label>
+            <div className="project-create-row">
+              <label>Remote<input value={createForm.remote} onChange={e => setCreateForm({ ...createForm, remote: e.target.value })} /></label>
+              <label>Branch<input value={createForm.branch} onChange={e => setCreateForm({ ...createForm, branch: e.target.value })} /></label>
+            </div>
+            {createError && <p role="alert" className="status btn--danger">{createError}</p>}
+            <div className="project-modal__actions">
+              <button className="btn" onClick={() => setCreating(false)}>Cancel</button>
+              <button className="btn btn--primary" onClick={createProject} disabled={!createForm.name.trim() || !createForm.project_id.trim() || !createForm.path.trim()}>Create</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
