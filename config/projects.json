@@ -6,8 +6,20 @@
     "remote": "origin",
     "branch": "main",
     "test_commands": [
-      { "cwd": "frontend", "argv": ["npm", "test"] },
-      { "cwd": "backend", "argv": [".venv/bin/pytest", "-q"] }
+      {
+        "cwd": "frontend",
+        "argv": [
+          "npm",
+          "test"
+        ]
+      },
+      {
+        "cwd": "backend",
+        "argv": [
+          ".venv/bin/pytest",
+          "-q"
+        ]
+      }
     ],
     "extra_read_dirs": []
   },
@@ -27,7 +39,14 @@
     "remote": "origin",
     "branch": "main",
     "test_commands": [
-      { "cwd": "frontend", "argv": ["npm", "run", "build"] }
+      {
+        "cwd": "frontend",
+        "argv": [
+          "npm",
+          "run",
+          "build"
+        ]
+      }
     ],
     "extra_read_dirs": []
   },
@@ -38,8 +57,24 @@
     "remote": "origin",
     "branch": "main",
     "test_commands": [
-      { "cwd": ".", "argv": ["npx", "tsc", "--noEmit"] }
+      {
+        "cwd": ".",
+        "argv": [
+          "npx",
+          "tsc",
+          "--noEmit"
+        ]
+      }
     ],
+    "extra_read_dirs": []
+  },
+  {
+    "project_id": "storyalice",
+    "name": "Story_Alice",
+    "path": "/opt/dev/storychat",
+    "remote": "origin",
+    "branch": "main",
+    "test_commands": [],
     "extra_read_dirs": []
   }
 ]
