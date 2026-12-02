@@ -12,7 +12,7 @@ DevUI Phase 1–7 complete; P8–P11 implemented/partial; **P12 UI redesign buil
 - **Roleplay mode** shares the Briefing room with per-character profiles: avatar, image gallery, role/bio, personality matrix, system prompt, greeting, **8 selectable emotions/feelings**, voice, colour, min/max words and turns. Characters are stored in `config/roleplay_characters.json`; uploads are in `config/roleplay_media/`; avatars and gallery have upload APIs. Starter profiles from `mylovely-ai.net` are bundled at `/api/roleplay/starters`.
 - **Emotions:** affection, playfulness, boldness, dominance, shyness, empathy, jealousy, calmness. Each can be enabled/disabled and has a 0–100 intensity. Only enabled emotions enter the prompt.
 - **Word bounds:** each model/character has **min words** and **max words**. The prompt states the range, the reply is capped at max, and max also caps spoken text so a turn cannot run for minutes.
-- **Voice:** per-character Kokoro CPU TTS (54 voices) through `/api/tts`, with browser `speechSynthesis` fallback. Single-speaker queue; AI turn ends after audio ends. Emoji are spoken as names (`❤️` → “red heart”). **Hold Space** records through browser SpeechRecognition, inserts the transcript into the composer, and never auto-sends.
+- **Voice:** per-character Kokoro CPU/GPU TTS (54 voices) through `/api/tts`, with browser `speechSynthesis` fallback. `KOKORO_DEVICE=auto` chooses GPU when available and falls back to CPU. Single-speaker queue; AI turn ends after audio ends. Emoji are spoken as names (`❤️` → “red heart”). **Hold Space** records through browser SpeechRecognition, inserts the transcript into the composer, and never auto-sends.
 - **Audio limits:** voice can be toggled off; Stop cancels upstream, clears the speech queue and stops audio. Speech is half-duplex with recording; no overlap.
 - Backend FastAPI `/health`, conversations, chat SSE native Ollama `/api/chat`, cancel, `/api/embed`, ollama servers/pull, system, metrics, config, CC job-store helpers.
 - **P5 tool harness:** registry, dispatcher, profiles, allowlist, path containment, secret denylist, write diff, execFile-only, budgets, audit, gates, stop/resume, gate UI. 36 backend tests pass.
@@ -29,7 +29,7 @@ DevUI Phase 1–7 complete; P8–P11 implemented/partial; **P12 UI redesign buil
 ## Known limitations
 
 - Agent/briefing turns pass tools and skills as instructions/config; **tool execution is not wired yet**. RAG retrieval is used.
-- Roleplay voice uses Kokoro CPU TTS via `/api/tts` (54 voices), with browser `speechSynthesis` fallback. Hold-Space STT uses browser SpeechRecognition; no backend STT yet.
+- Roleplay voice uses Kokoro TTS via `/api/tts` (54 voices), GPU preferred with CPU fallback, and browser `speechSynthesis` as the last fallback. Settings → Voice test shows the active device. Hold-Space STT uses browser SpeechRecognition; no backend STT yet.
 - Briefing/roleplay transcript lives in `localStorage` while session metadata is in `devui.sessions`.
 - No automatic stream reattach after a page reload; resume restores the room, not an in-flight turn.
 - **Done** records a CC communication only when the project path maps to a `public.clients.project_path`.

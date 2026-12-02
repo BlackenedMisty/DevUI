@@ -16,12 +16,13 @@ dependencies = [
   "orjson>=3.10",
   "numpy>=2.0",
   "kokoro-onnx>=0.6",
-  "onnxruntime>=1.20",
+  "onnxruntime-gpu>=1.20",
   "soundfile>=0.12"
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "httpx>=0.27"]
+voice-gpu = ["nvidia-cublas", "nvidia-cudnn-cu13", "nvidia-cuda-runtime", "nvidia-cuda-nvrtc"]
 
 [tool.setuptools.packages.find]
 where = ["."]

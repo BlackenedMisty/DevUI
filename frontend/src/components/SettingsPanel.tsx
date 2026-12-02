@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { GitSettings } from './GitSettings';
+import { VoiceTestPanel } from './VoiceTestPanel';
 import type { CenterMode, TextSize, Theme } from '../lib/types';
 
 interface Props {
@@ -82,6 +83,8 @@ export function SettingsPanel({ open, theme, textSize, centerMode, projectId, on
           <p className="hint">Status, diff, commit and push live here now.</p>
           <GitSettings defaultProjectId={projectId} />
         </section>
+
+        <VoiceTestPanel />
       </div>
     </div>
   );

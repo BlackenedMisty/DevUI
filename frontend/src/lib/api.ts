@@ -35,6 +35,7 @@ export const api = {
   uploadAvatar: (data: string, filename: string) => json<{ ok: boolean; name: string; url: string }>('/api/avatars', { method: 'POST', body: JSON.stringify({ data, filename }) }),
   avatarUrl: (name: string) => `/api/avatars/${encodeURIComponent(name)}`,
   ttsVoices: () => json<{ available: boolean; voices: string[]; error?: string }>('/api/tts/voices'),
+  ttsStatus: () => json<{ available: boolean; loaded: boolean; device: string; provider: string | null; error: string | null; requested: string }>('/api/tts/status'),
   agents: () => json<{ jobs: AgentJob[] }>('/api/agents'),
   loadAgent: (data: { model_id: string; context_size?: number | null; keep_alive?: string }) => json<LoadResult>('/api/agents/load', { method: 'POST', body: JSON.stringify(data) }),
   unloadAgent: (modelId: string) => json<{ ok: boolean; error?: string }>('/api/agents/unload', { method: 'POST', body: JSON.stringify({ model_id: modelId }) }),

@@ -1,8 +1,7 @@
-"""CPU Kokoro TTS for roleplay characters.
+"""CPU/GPU Kokoro TTS for roleplay characters.
 
-The model files are the ones already present on this machine:
-/mnt/fast-ssd-models/cache/kokoro/kokoro-v1.0.onnx
-/mnt/fast-ssd-models/cache/kokoro/voices-v1.0.bin
+GPU is attempted first when KOKORO_DEVICE=auto|gpu. If CUDA is unavailable or
+the GPU cannot run the model, the service falls back to CPU and records why.
 """
 
 from __future__ import annotations
@@ -21,6 +20,25 @@ _CACHE_LIMIT = 48
 _lock = threading.Lock()
 _engine: Any = None
 _cache: dict[tuple[str, str, float], bytes] = {}
+_state: dict[str, Any] = {
+    "loaded": False,
+    "device": "cpu",
+    "provider": None,
+    "error": None,
+}
+
+
+def _load_with(provider: str) -> Any:
+    from kokoro_onnx import Kokoro
+    previous = os.environ.get("ONNX_PROVIDER")
+    os.environ["ONNX_PROVIDER"] = provider
+    try:
+        return Kokoro(str(_MODEL), str(_VOICES))
+    finally:
+        if previous is None:
+            os.environ.pop("ONNX_PROVIDER", None)
+        else:
+            os.environ["ONNX_PROVIDER"] = previous
 
 
 def _load() -> Any:
@@ -29,13 +47,33 @@ def _load() -> Any:
         return _engine
     if not _MODEL.is_file() or not _VOICES.is_file():
         raise RuntimeError("Kokoro model files are missing")
-    from kokoro_onnx import Kokoro
-    _engine = Kokoro(str(_MODEL), str(_VOICES))
+
+    requested = os.getenv("KOKORO_DEVICE", "auto").strip().lower()
+    if requested in {"auto", "gpu", "cuda"}:
+        try:
+            _engine = _load_with("CUDAExecutionProvider")
+            _state.update(loaded=True, device="gpu", provider="CUDAExecutionProvider", error=None)
+            return _engine
+        except Exception as exc:
+            _state["error"] = f"GPU unavailable, using CPU: {exc}"
+
+    _engine = _load_with("CPUExecutionProvider")
+    _state.update(loaded=True, device="cpu", provider="CPUExecutionProvider")
     return _engine
 
 
 def available() -> bool:
     return _MODEL.is_file() and _VOICES.is_file()
+
+
+def status() -> dict[str, Any]:
+    return {
+        "available": available(),
+        "model": str(_MODEL),
+        "voices_file": str(_VOICES),
+        "requested": os.getenv("KOKORO_DEVICE", "auto"),
+        **_state,
+    }
 
 
 def list_voices() -> list[str]:

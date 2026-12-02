@@ -188,6 +188,7 @@ GET  /api/avatars
 POST /api/avatars
 GET  /api/avatars/{name}
 GET  /api/tts/voices
+GET  /api/tts/status
 POST /api/tts
 GET  /api/sessions/last
 POST /api/sessions

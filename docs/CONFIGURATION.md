@@ -100,8 +100,10 @@ Character fields: `id, name, handle, role, bio, personality, systemPrompt, start
 - Avatars: built-in `backend/app/avatars/` plus uploads in `config/roleplay_media/avatars/`. Upload endpoints are `POST /api/avatars` and `POST /api/roleplay/characters/{id}/gallery`; body is base64 `{data, filename}`. Max 8 MB.
 - Starter profiles from `mylovely-ai.net` are bundled at `backend/app/data/roleplay_starters.json`; `GET /api/roleplay/starters`.
 - No NSFW seed characters are shipped. Fixed roleplay boundaries (adults, consent, fade-to-black, respect stop, never write the user’s actions) are app-owned.
-- Voice: **Kokoro CPU TTS** through `/api/tts` (54 voices) with browser `speechSynthesis` fallback. One character at a time. Emoji are spoken as names.
+- Voice: **Kokoro CPU/GPU TTS** through `/api/tts` (54 voices) with browser `speechSynthesis` fallback. One character at a time. Emoji are spoken as names.
 - Kokoro model files: `/mnt/fast-ssd-models/cache/kokoro/kokoro-v1.0.onnx` and `voices-v1.0.bin`. Override with `KOKORO_MODEL`/`KOKORO_VOICES`.
+- Device selection: `KOKORO_DEVICE=auto|gpu|cpu`, default `auto`. `run.sh` adds the venv CUDA library paths to `LD_LIBRARY_PATH`. On failure it falls back to CPU and reports the reason at `GET /api/tts/status`.
+- **Settings → Voice test** has a text box, 54 Kokoro voices, speed and Play/Stop.
 - Hold-Space STT uses the browser SpeechRecognition API; transcript goes to the composer and is never auto-sent.
 
 ## Models

@@ -14,6 +14,7 @@ interface QueueItem {
   text: string;
   voice?: string;
   kokoroVoice?: string;
+  speed?: number;
   maxWords: number | null;
   resolve: (result: SpeechResult) => void;
 }
@@ -131,7 +132,7 @@ export class AudioController {
     fetch('/api/tts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, voice: kokoroVoice }),
+      body: JSON.stringify({ text, voice: kokoroVoice, speed: item.speed ?? 1 }),
     })
       .then(response => {
         if (!response.ok) throw new Error(`tts ${response.status}`);

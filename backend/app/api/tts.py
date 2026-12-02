@@ -19,6 +19,11 @@ async def voices() -> dict:
         return {"available": False, "voices": [], "error": str(exc)}
 
 
+@router.get("/status")
+async def status() -> dict:
+    return tts.status()
+
+
 @router.post("")
 async def speak(body: dict) -> Response:
     text = str(body.get("text", ""))
