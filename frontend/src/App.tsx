@@ -584,7 +584,16 @@ export default function App() {
       />
 
       {isSharedRoom ? (
-        <BriefingRoom sessionId={sessionId} projectId={projectId} projectName={projectName} models={briefingModels} queueMode={layout.queueMode} mode={appMode} />
+        <BriefingRoom
+          sessionId={sessionId}
+          projectId={projectId}
+          projectName={projectName}
+          models={briefingModels}
+          queueMode={layout.queueMode}
+          mode={appMode}
+          onQueueMode={mode => setLayout(current => ({ ...current, queueMode: mode }))}
+          onModelsChange={setBriefingModels}
+        />
       ) : (
         <div className="shell" style={{ gridTemplateColumns: `${leftColumn} minmax(0, 1fr) ${rightColumn}` }}>
           <Slot side="left" width={layout.leftWidth} open={layout.leftOpen} label="Left" onWidth={width => setLayout(current => ({ ...current, leftWidth: width }))} onToggle={() => setLayout(current => ({ ...current, leftOpen: !current.leftOpen }))} onDropPanel={key => movePanel(key, 'left')}>

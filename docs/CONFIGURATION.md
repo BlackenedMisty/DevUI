@@ -104,6 +104,7 @@ Character fields: `id, name, handle, role, bio, personality, systemPrompt, start
 - Kokoro model files: `/mnt/fast-ssd-models/cache/kokoro/kokoro-v1.0.onnx` and `voices-v1.0.bin`. Override with `KOKORO_MODEL`/`KOKORO_VOICES`.
 - Device selection: `KOKORO_DEVICE=auto|gpu|cpu`, default `auto`. `run.sh` adds the venv CUDA library paths to `LD_LIBRARY_PATH`. On failure it falls back to CPU and reports the reason at `GET /api/tts/status`.
 - **Settings → Voice test** has a text box, 54 Kokoro voices, speed and Play/Stop.
+- Each character has a Kokoro voice selector in the editor and directly in the roleplay room; changes save to the character file.
 - Hold-Space STT uses the browser SpeechRecognition API; transcript goes to the composer and is never auto-sent.
 
 ## Models
@@ -214,7 +215,7 @@ Theme and text size are browser-local, stored in `localStorage`:
 | `devui.centerMode` | `tabbed`, `split`, `accordion` |
 | `devui.centerExpanded` | array of open accordion panel keys |
 | `devui.centerActive` | active center key |
-| `devui.layout` | left/right widths, open state, queue mode |
+| `devui.layout` | left/right widths, open state, turn mode (`free`/`round`/`reset`) |
 | `devui.resident` | resident chat model id |
 | `devui.doc` | shared document text |
 | `devui.docSplit` | document split view boolean |

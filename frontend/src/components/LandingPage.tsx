@@ -176,8 +176,9 @@ export function LandingPage({ projects, status, last, busy, onCreateProject, onR
           <label className="config-field landing__queue">
             <span>Turn mode</span>
             <select value={queueMode} onChange={e => setQueueMode(e.target.value as QueueMode)}>
-              <option value="free">Free — round robin, then my turn</option>
-              <option value="reset">Reset — models keep talking, my message resets turns</option>
+              <option value="free">Free — one round, then my turn</option>
+              <option value="round">Round robin — keep taking turns</option>
+              <option value="reset">Reset — keep going, my message resets turns</option>
             </select>
           </label>
         )}

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, cancelAgent, streamAgent } from '../lib/api';
 import { limitWords, readStored, writeStored } from '../lib/ui';
-import { wordLimitInstruction } from '../lib/roleplayRules';
+import { wordLimitInstruction, characterToConfig } from '../lib/roleplayRules';
 import { audio } from '../lib/audio';
 import { Slot } from './Slot';
-import type { AppMode, BriefingMessage, PanelConfigInput, QueueMode } from '../lib/types';
+import { CharacterManagerPanel } from './CharacterManagerPanel';
+import type { AppMode, BriefingMessage, PanelConfigInput, QueueMode, RoleplayCharacter } from '../lib/types';
 
 interface Props {
   sessionId: string | null;
@@ -13,6 +14,8 @@ interface Props {
   models: PanelConfigInput[];
   queueMode: QueueMode;
   mode?: AppMode;
+  onQueueMode?: (mode: QueueMode) => void;
+  onModelsChange?: (models: PanelConfigInput[]) => void;
 }
 
 type Model = PanelConfigInput & { key: string };
@@ -37,7 +40,7 @@ function transcript(messages: BriefingMessage[]): string {
     .join('\n\n');
 }
 
-export function BriefingRoom({ sessionId, projectId, projectName, models: rawModels, queueMode, mode = 'briefing' }: Props) {
+export function BriefingRoom({ sessionId, projectId, projectName, models: rawModels, queueMode, mode = 'briefing', onQueueMode, onModelsChange }: Props) {
   const models = useMemo<Model[]>(() => rawModels.map((model, index) => ({ ...model, key: `brief-${model.modelId}-${index}` })), [rawModels]);
   const notesName = mode === 'roleplay' ? 'roleplay.md' : 'briefing.md';
   const storedKey = sessionId ? `devui.${mode}.${sessionId}` : `devui.${mode}.draft`;
@@ -59,6 +62,8 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
   const [knowledge, setKnowledge] = useState('');
   const [voiceOn, setVoiceOn] = useState(mode === 'roleplay');
   const [speakingKey, setSpeakingKey] = useState('');
+  const [managingCharacters, setManagingCharacters] = useState(false);
+  const [voices, setVoices] = useState<string[]>([]);
   const [holdToTalk, setHoldToTalk] = useState(mode === 'roleplay');
   const [recording, setRecording] = useState(false);
   const [sttError, setSttError] = useState('');
@@ -95,6 +100,10 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
   }, [notes, notesReady, projectId, notesName]);
 
   useEffect(() => () => { audio.cancel(); }, []);
+  useEffect(() => {
+    if (mode !== 'roleplay') return;
+    api.ttsVoices().then(data => setVoices(data.voices ?? [])).catch(() => setVoices([]));
+  }, [mode]);
   useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }); }, [messages.length]);
   useEffect(() => { writeStored(storedKey, messages); }, [messages, storedKey]);
 
@@ -185,7 +194,7 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
   }
 
   async function turnsLoop(): Promise<void> {
-    const maxRounds = queueMode === 'reset' ? 12 : 1;
+    const maxRounds = queueMode === 'free' ? 1 : 32;
     for (let round = 0; round < maxRounds && !stopRef.current; round++) {
       let spoke = false;
       for (const model of models) {
@@ -254,6 +263,23 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
   function appendTranscript() {
     const body = messages.map(item => `${item.role === 'user' ? 'You' : item.label ?? 'System'}: ${item.content}`).join('\n\n');
     setNotes(current => `${current}${current ? '\n\n---\n\n' : ''}${body}`);
+  }
+
+  function applyCharacters(characters: RoleplayCharacter[]) {
+    const ids = models.map(model => model.characterId).filter(Boolean) as string[];
+    const selected = ids.map(id => characters.find(item => item.id === id)).filter(Boolean) as RoleplayCharacter[];
+    if (selected.length) onModelsChange?.(selected.map(character => characterToConfig(character, character.model, character.lane, selected)));
+  }
+
+  async function changeVoice(model: Model, kokoroVoice: string) {
+    const current = await api.roleplayCharacters();
+    const next = current.characters.map(item => item.id === model.characterId ? { ...item, kokoroVoice } : item);
+    try {
+      const saved = await api.saveRoleplayCharacters(next);
+      applyCharacters(saved.characters ?? next);
+    } catch (exc) {
+      setError(String(exc));
+    }
   }
 
   function commitTranscript() {
@@ -388,6 +414,17 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
                   {mode === 'roleplay' && model.characterRole && <small>{model.characterRole}</small>}
                   <small>{speakingKey === model.key ? 'speaking…' : thinking[model.key] ? 'thinking…' : status[model.key] ?? 'available'} · {turns[model.key] == null ? '∞' : turns[model.key]} turns</small>
                   {thinking[model.key] && <small className="briefing__thinking">{thinking[model.key].slice(-90)}</small>}
+                  {mode === 'roleplay' && (
+                    <select
+                      className="briefing__voice-select"
+                      aria-label={`${model.label} voice`}
+                      value={model.kokoroVoice || 'af_heart'}
+                      onChange={e => void changeVoice(model, e.target.value)}
+                    >
+                      {voices.length === 0 && <option value={model.kokoroVoice || 'af_heart'}>{model.kokoroVoice || 'af_heart'}</option>}
+                      {voices.map(voice => <option key={voice} value={voice}>{voice}</option>)}
+                    </select>
+                  )}
                   {mode === 'roleplay' && model.gallery?.length ? (
                     <div className="briefing__gallery">
                       {model.gallery.slice(0, 4).map(name => <img key={name} src={`/api/roleplay/characters/${encodeURIComponent(model.characterId ?? '')}/gallery/${encodeURIComponent(name)}`} alt="" />)}
@@ -397,10 +434,21 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
               </div>
             ))}
           </div>
+          <label className="config-field briefing__turn-mode">
+            <span>Turn mode</span>
+            <select value={queueMode} onChange={e => onQueueMode?.(e.target.value as QueueMode)}>
+              <option value="free">Free — one round, then your turn</option>
+              <option value="round">Round robin — keep taking turns</option>
+              <option value="reset">Reset — keep going, your message resets turns</option>
+            </select>
+          </label>
           <div className="briefing__controls">
             {running ? <button className="btn btn--danger" onClick={stop}>Stop</button> : <button className="btn btn--primary" onClick={() => run(!started)} disabled={messages.length === 0}>{started ? 'Continue turns' : 'Start'}</button>}
             {mode === 'roleplay' && (
-              <button className="btn" aria-pressed={voiceOn} onClick={() => { audio.unlock(); if (voiceOn) audio.cancel(); setVoiceOn(value => !value); }}>{voiceOn ? 'Voice on' : 'Voice off'}</button>
+              <>
+                <button className="btn" aria-pressed={voiceOn} onClick={() => { audio.unlock(); if (voiceOn) audio.cancel(); setVoiceOn(value => !value); }}>{voiceOn ? 'Voice on' : 'Voice off'}</button>
+                <button className="btn" onClick={() => setManagingCharacters(true)}>Manage characters</button>
+              </>
             )}
             {running && <span className="status">working…</span>}
           </div>
@@ -447,6 +495,14 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
           </div>
         </section>
       </Slot>
+
+      {mode === 'roleplay' && (
+        <CharacterManagerPanel
+          open={managingCharacters}
+          onClose={() => setManagingCharacters(false)}
+          onSaved={rows => applyCharacters(rows)}
+        />
+      )}
     </div>
   );
 }

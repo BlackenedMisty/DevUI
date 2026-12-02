@@ -10,7 +10,7 @@ export type AppMode = 'interactive' | 'briefing' | 'roleplay';
 export type PanelSlot = 'left' | 'right' | 'center';
 export type Placement = PanelSlot | 'auto' | 'all';
 export type HistoryView = 'chat' | 'conversations' | 'files' | 'settings';
-export type QueueMode = 'free' | 'reset';
+export type QueueMode = 'free' | 'round' | 'reset';
 export type ColorTarget = 'name' | 'text';
 
 export interface EmotionSetting {

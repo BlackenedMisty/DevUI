@@ -66,8 +66,10 @@ The project is only selected here. To change projects, press **Leave** or **Done
 - Each model config has a role/system prompt, **min/max words**, **turns**, **colour** (text or name), skills and tools.
 - **Introductions do not count as turns.**
 - **Turn mode**:
-  - **Free** — round robin, then your turn.
-  - **Reset** — models keep talking while turns remain; your message resets the turns.
+  - **Free** — one round, then your turn.
+  - **Round robin** — characters keep taking turns until Stop or their turn counts run out.
+  - **Reset** — keep going; your message resets the turn counts.
+  - In the room, the **Turn mode** selector can change this without returning to the landing page.
 - **Stop** sets every turn count to 0 and waits for you. Sending a message resets the turns.
 - Notes auto-save to the project; **Save now** forces a write.
 
@@ -75,8 +77,8 @@ The project is only selected here. To change projects, press **Leave** or **Done
 
 Roleplay is Briefing with character profiles.
 
-- **Characters** are chosen on the landing page from the shared library, or created with **Manage characters**.
-- Each profile has: name, handle, role, bio, personality, system/world prompt, greeting, **personality matrix** (concept, archetype, vibe, traits, dialogue, tips, genre, pronouns, dynamic), **avatar upload**, **image gallery**, voice, colour, model, **min words**, **max words** and turns.
+- **Characters** are chosen on the landing page from the shared library, or created with **Manage characters**. The room also has a **Manage characters** button for quick edits.
+- Each profile has: name, handle, role, bio, personality, system/world prompt, greeting, **per-character Kokoro voice** (also selectable in the room), **personality matrix** (concept, archetype, vibe, traits, dialogue, tips, genre, pronouns, dynamic), **avatar upload**, **image gallery**, voice, colour, model, **min words**, **max words** and turns.
 - **Starter profiles:** **Load starter profiles** pulls 10 bios from `mylovely-ai.net`; pick one, choose a model, then save.
 - **Emotions & feelings:** eight selectable emotions (affection, playfulness, boldness, dominance, shyness, empathy, jealousy, calmness), each with a 0–100 intensity. Disabled emotions are not written into the prompt.
 - The room uses the same shared chat and turn loop as Briefing. Messages show the character avatar and colour.

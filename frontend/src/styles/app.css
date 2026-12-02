@@ -433,3 +433,5 @@ button.center-panel__head:hover { background: var(--hover); }
 }
 .briefing__gallery { display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
 .briefing__gallery img { width: 30px; height: 30px; border-radius: 6px; object-fit: cover; }
+.briefing__voice-select { margin-top: 4px; max-width: 100%; font-size: 11px; padding: 2px 4px; }
+.briefing__turn-mode { margin: 8px 0; }
