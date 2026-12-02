@@ -39,7 +39,7 @@ function makePanel(config: PanelConfigInput, slot: PanelSlot): AgentPanel {
     interaction: config.interaction, color: config.color, colorTarget: config.colorTarget,
     minWords: config.minWords, maxWords: config.maxWords, turns: config.turns, tools: config.tools,
     characterId: config.characterId, characterName: config.characterName, characterRole: config.characterRole,
-    avatar: config.avatar, avatarUrl: config.avatarUrl, voice: config.voice,
+    avatar: config.avatar, avatarUrl: config.avatarUrl, voice: config.voice, kokoroVoice: config.kokoroVoice, gallery: config.gallery, emotions: config.emotions,
     status: 'idle', content: '', messages: [], queued: [], history: 'chat', startedAt: Date.now(), elapsed: 0, prompt: ''
   };
 }
@@ -51,7 +51,7 @@ function panelToConfig(panel: AgentPanel): PanelConfigInput {
     interaction: panel.interaction, color: panel.color, colorTarget: panel.colorTarget,
     minWords: panel.minWords, maxWords: panel.maxWords, turns: panel.turns, tools: panel.tools,
     characterId: panel.characterId, characterName: panel.characterName, characterRole: panel.characterRole,
-    avatar: panel.avatar, avatarUrl: panel.avatarUrl, voice: panel.voice
+    avatar: panel.avatar, avatarUrl: panel.avatarUrl, voice: panel.voice, kokoroVoice: panel.kokoroVoice, gallery: panel.gallery, emotions: panel.emotions
   };
 }
 
@@ -62,7 +62,7 @@ function normalizeConfig(raw: Partial<PanelConfigInput> & { replyWords?: number 
     skills: raw.skills ?? [], interaction: raw.interaction ?? 'interactive', color: raw.color ?? '#60a5fa',
     colorTarget: raw.colorTarget ?? 'text', minWords: raw.minWords ?? null, maxWords: raw.maxWords ?? raw.replyWords ?? null,
     turns: raw.turns ?? null, tools: raw.tools ?? [], characterId: raw.characterId, characterName: raw.characterName,
-    characterRole: raw.characterRole, avatar: raw.avatar, avatarUrl: raw.avatarUrl, voice: raw.voice,
+    characterRole: raw.characterRole, avatar: raw.avatar, avatarUrl: raw.avatarUrl, voice: raw.voice, kokoroVoice: raw.kokoroVoice, gallery: raw.gallery, emotions: raw.emotions,
   };
 }
 
@@ -74,7 +74,7 @@ function normalizePanel(raw: Partial<AgentPanel>): AgentPanel {
     skills: raw.skills ?? [], interaction: raw.interaction ?? 'interactive', color: raw.color ?? '#60a5fa',
     colorTarget: raw.colorTarget ?? 'text', minWords: raw.minWords ?? null, maxWords: raw.maxWords ?? (raw as { replyWords?: number | null }).replyWords ?? null, turns: raw.turns ?? null,
     tools: raw.tools ?? [], characterId: raw.characterId, characterName: raw.characterName, characterRole: raw.characterRole,
-    avatar: raw.avatar, avatarUrl: raw.avatarUrl, voice: raw.voice,
+    avatar: raw.avatar, avatarUrl: raw.avatarUrl, voice: raw.voice, kokoroVoice: raw.kokoroVoice, gallery: raw.gallery, emotions: raw.emotions,
     status: 'idle', jobId: undefined, error: undefined, content: raw.content ?? '',
     messages: raw.messages ?? [], queued: raw.queued ?? [], history: raw.history ?? 'chat', startedAt: Date.now(), elapsed: 0, prompt: raw.prompt ?? ''
   };

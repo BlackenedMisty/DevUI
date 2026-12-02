@@ -7,11 +7,14 @@ external auth: DevUI remains a single-user, closed-LAN app.
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
 import tempfile
 import threading
+import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -23,14 +26,23 @@ _CHARACTERS_FILE = Path(os.getenv(
     str(Path(settings.config_dir) / "roleplay_characters.json"),
 ))
 _AVATAR_DIR = Path(os.getenv("AVATAR_DIR", str(Path(__file__).resolve().parents[1] / "avatars")))
+_MEDIA_DIR = Path(os.getenv(
+    "ROLEPLAY_MEDIA_DIR",
+    str(Path(settings.config_dir) / "roleplay_media"),
+))
+_AVATAR_UPLOAD_DIR = _MEDIA_DIR / "avatars"
+_GALLERY_DIR = _MEDIA_DIR / "gallery"
 _AVATAR_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg"}
+_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
+_MAX_IMAGE_BYTES = 8 * 1024 * 1024
 
 TEXT_FIELDS = (
     "name", "handle", "role", "bio", "personality", "systemPrompt", "startPrompt",
     "concept", "archetype", "vibe", "traits", "dialogue", "tips", "genre",
-    "pronouns", "dynamic", "model", "lane", "avatar", "voice", "color",
+    "pronouns", "dynamic", "model", "lane", "avatar", "voice", "kokoroVoice", "color",
 )
 NUMBER_FIELDS = ("minWords", "maxWords", "turns")
+LIST_FIELDS = ("gallery", "emotions")
 
 
 def _slugify(value: str) -> str:
@@ -70,6 +82,9 @@ def normalize_character(raw: dict[str, Any], existing: set[str]) -> dict[str, An
     max_words = item.get("maxWords")
     if min_words and max_words and min_words > max_words:
         item["minWords"], item["maxWords"] = max_words, min_words
+    for field in LIST_FIELDS:
+        value = raw.get(field)
+        item[field] = value if isinstance(value, list) else []
     return item
 
 
@@ -121,19 +136,112 @@ def save_characters(raw_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def list_avatars() -> list[dict[str, str]]:
-    if not _AVATAR_DIR.is_dir():
-        return []
     rows: list[dict[str, str]] = []
-    for path in sorted(_AVATAR_DIR.iterdir()):
-        if path.is_file() and path.suffix.lower() in _AVATAR_EXTENSIONS:
-            rows.append({"name": path.name, "url": f"/api/avatars/{path.name}"})
+    if _AVATAR_DIR.is_dir():
+        for path in sorted(_AVATAR_DIR.iterdir()):
+            if path.is_file() and path.suffix.lower() in _AVATAR_EXTENSIONS:
+                rows.append({"name": path.name, "url": f"/api/avatars/{path.name}"})
+    if _AVATAR_UPLOAD_DIR.is_dir():
+        for path in sorted(_AVATAR_UPLOAD_DIR.iterdir(), reverse=True):
+            if path.is_file() and path.suffix.lower() in _AVATAR_EXTENSIONS:
+                rows.append({"name": path.name, "url": f"/api/avatars/{path.name}"})
     return rows
 
 
 def avatar_path(name: str) -> Path | None:
     if not name or "/" in name or "\\" in name or ".." in name:
         return None
-    path = _AVATAR_DIR / name
-    if not path.is_file() or path.suffix.lower() not in _AVATAR_EXTENSIONS:
+    for root in (_AVATAR_DIR, _AVATAR_UPLOAD_DIR):
+        path = root / name
+        if path.is_file() and path.suffix.lower() in _AVATAR_EXTENSIONS:
+            return path
+    return None
+
+
+def _decode_image(data: str) -> bytes:
+    raw = str(data or "")
+    if raw.startswith("data:"):
+        _, _, raw = raw.partition(",")
+    try:
+        blob = base64.b64decode(raw, validate=True)
+    except (ValueError, TypeError) as exc:
+        raise ValueError("invalid image data") from exc
+    if not blob:
+        raise ValueError("empty image")
+    if len(blob) > _MAX_IMAGE_BYTES:
+        raise ValueError("image is larger than 8 MB")
+    return blob
+
+
+def _extension(filename: str) -> str:
+    suffix = Path(str(filename or "")).suffix.lower()
+    return suffix if suffix in _IMAGE_EXTENSIONS else ".png"
+
+
+def _unique_image_name(prefix: str, filename: str) -> str:
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    return f"{prefix}-{stamp}-{uuid.uuid4().hex[:8]}{_extension(filename)}"
+
+
+def save_avatar(data: str, filename: str = "") -> dict[str, str]:
+    blob = _decode_image(data)
+    _AVATAR_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    name = _unique_image_name("avatar", filename)
+    (_AVATAR_UPLOAD_DIR / name).write_bytes(blob)
+    return {"name": name, "url": f"/api/avatars/{name}"}
+
+
+def _gallery_root(character_id: str) -> Path:
+    safe = re.sub(r"[^a-zA-Z0-9_-]+", "-", str(character_id or "")).strip("-")
+    if not safe:
+        raise ValueError("invalid character id")
+    return _GALLERY_DIR / safe
+
+
+def list_gallery(character_id: str) -> list[dict[str, str]]:
+    if not character_id:
+        return []
+    root = _gallery_root(character_id)
+    if not root.is_dir():
+        return []
+    return [
+        {"name": path.name, "url": f"/api/roleplay/characters/{character_id}/gallery/{path.name}"}
+        for path in sorted(root.iterdir(), reverse=True)
+        if path.is_file() and path.suffix.lower() in _IMAGE_EXTENSIONS
+    ]
+
+
+def save_gallery_image(character_id: str, data: str, filename: str = "") -> dict[str, str]:
+    blob = _decode_image(data)
+    root = _gallery_root(character_id)
+    root.mkdir(parents=True, exist_ok=True)
+    name = _unique_image_name("image", filename)
+    (root / name).write_bytes(blob)
+    return {"name": name, "url": f"/api/roleplay/characters/{character_id}/gallery/{name}"}
+
+
+def gallery_image_path(character_id: str, name: str) -> Path | None:
+    if not character_id or not name or "/" in name or "\\" in name or ".." in name:
+        return None
+    path = _gallery_root(character_id) / name
+    if not path.is_file() or path.suffix.lower() not in _IMAGE_EXTENSIONS:
         return None
     return path
+
+
+def delete_gallery_image(character_id: str, name: str) -> bool:
+    path = gallery_image_path(character_id, name)
+    if path is None:
+        return False
+    path.unlink(missing_ok=True)
+    return True
+
+
+def list_starters() -> list[dict[str, Any]]:
+    path = Path(__file__).resolve().parents[1] / "data" / "roleplay_starters.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        rows = data.get("characters") if isinstance(data, dict) else data
+        return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+    except (OSError, ValueError):
+        return []

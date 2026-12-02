@@ -13,6 +13,8 @@
 /opt/dev/Nickys_AI/DevUI/config/skills.json
 /opt/dev/Nickys_AI/DevUI/config/models.json
 /opt/dev/Nickys_AI/DevUI/config/skills/<id>/SKILL.md
+/opt/dev/Nickys_AI/DevUI/config/roleplay_characters.json   ignored user data
+/opt/dev/Nickys_AI/DevUI/config/roleplay_media/            ignored uploads
 ```
 
 `run.sh` sources `config/.env`; `backend/app/core/config.py` also loads it.
@@ -89,13 +91,17 @@ GET /api/avatars
 GET /api/avatars/{name}
 ```
 
-Character fields: `id, name, handle, role, bio, personality, systemPrompt, startPrompt, concept, archetype, vibe, traits, dialogue, tips, genre, pronouns, dynamic, model, lane, avatar, voice, color, minWords, maxWords, turns`.
+Character fields: `id, name, handle, role, bio, personality, systemPrompt, startPrompt, concept, archetype, vibe, traits, dialogue, tips, genre, pronouns, dynamic, model, lane, avatar, voice, kokoroVoice, gallery, emotions, color, minWords, maxWords, turns`.
 
 - `id` is a lowercase slug; the server generates one from `name` when omitted and de-duplicates with `-2`, `-3`.
 - `minWords`/`maxWords` bound the prompt and the spoken text. Max also sets the TTS safety timeout.
-- Avatars are read-only from `backend/app/avatars/` (override with `AVATAR_DIR`); path traversal is rejected.
+- `gallery` is a list of uploaded image names; files live in `config/roleplay_media/gallery/<character_id>/`.
+- `emotions` is an 8-item list (`affection`, `playfulness`, `boldness`, `dominance`, `shyness`, `empathy`, `jealousy`, `calmness`). Each has `enabled` and `intensity` 0–100. Only enabled emotions enter the prompt.
+- Avatars: built-in `backend/app/avatars/` plus uploads in `config/roleplay_media/avatars/`. Upload endpoints are `POST /api/avatars` and `POST /api/roleplay/characters/{id}/gallery`; body is base64 `{data, filename}`. Max 8 MB.
+- Starter profiles from `mylovely-ai.net` are bundled at `backend/app/data/roleplay_starters.json`; `GET /api/roleplay/starters`.
 - No NSFW seed characters are shipped. Fixed roleplay boundaries (adults, consent, fade-to-black, respect stop, never write the user’s actions) are app-owned.
-- Voice is browser TTS through a single-speaker queue, one character at a time. Emoji are spoken as names.
+- Voice: **Kokoro CPU TTS** through `/api/tts` (54 voices) with browser `speechSynthesis` fallback. One character at a time. Emoji are spoken as names.
+- Kokoro model files: `/mnt/fast-ssd-models/cache/kokoro/kokoro-v1.0.onnx` and `voices-v1.0.bin`. Override with `KOKORO_MODEL`/`KOKORO_VOICES`.
 - Hold-Space STT uses the browser SpeechRecognition API; transcript goes to the composer and is never auto-sent.
 
 ## Models

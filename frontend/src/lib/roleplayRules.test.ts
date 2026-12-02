@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { composeRoleplayPrompt, forSpeech, speechText, wordLimitInstruction } from './roleplayRules';
+import { composeRoleplayPrompt, forSpeech, normalizeEmotions, speechText, wordLimitInstruction } from './roleplayRules';
 import type { RoleplayCharacter } from './types';
 
 const character: RoleplayCharacter = {
@@ -42,5 +42,12 @@ describe('roleplay rules', () => {
     const prompt = composeRoleplayPrompt(character, [character, other]);
     expect(prompt).toContain('ROSTER: Nova (@Nova), Rex (@Rex).');
     expect(prompt).toContain('ROSTER ROLES: Nova (companion), Rex (rival).');
+  });
+
+  it('keeps eight emotions, selectable and bounded', () => {
+    const emotions = normalizeEmotions([{ id: 'jealousy', enabled: true, intensity: 140 }]);
+    expect(emotions).toHaveLength(8);
+    expect(emotions.find(item => item.id === 'affection')?.enabled).toBe(true);
+    expect(emotions.find(item => item.id === 'jealousy')).toMatchObject({ enabled: true, intensity: 100 });
   });
 });

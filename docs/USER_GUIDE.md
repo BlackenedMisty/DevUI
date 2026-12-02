@@ -76,10 +76,13 @@ The project is only selected here. To change projects, press **Leave** or **Done
 Roleplay is Briefing with character profiles.
 
 - **Characters** are chosen on the landing page from the shared library, or created with **Manage characters**.
-- Each profile has: name, handle, role, bio, personality, system/world prompt, greeting, **personality matrix** (concept, archetype, vibe, traits, dialogue, tips, genre, pronouns, dynamic), avatar, voice, colour, model, **min words**, **max words** and turns.
+- Each profile has: name, handle, role, bio, personality, system/world prompt, greeting, **personality matrix** (concept, archetype, vibe, traits, dialogue, tips, genre, pronouns, dynamic), **avatar upload**, **image gallery**, voice, colour, model, **min words**, **max words** and turns.
+- **Starter profiles:** **Load starter profiles** pulls 10 bios from `mylovely-ai.net`; pick one, choose a model, then save.
+- **Emotions & feelings:** eight selectable emotions (affection, playfulness, boldness, dominance, shyness, empathy, jealousy, calmness), each with a 0–100 intensity. Disabled emotions are not written into the prompt.
 - The room uses the same shared chat and turn loop as Briefing. Messages show the character avatar and colour.
 - **Min/max words** are enforced in the prompt; max also caps the spoken text and TTS safety timeout, so one turn cannot run for minutes.
-- **Voice on** uses one global speaker queue: only one character speaks at a time, and the AI turn finishes only when the audio ends (or is skipped/errors). **Stop** cancels speech.
+- **Voice on** uses per-character **Kokoro CPU voices** (54 available) through the backend, with browser TTS fallback. One global speaker queue: only one character speaks at a time, and the AI turn finishes only when the audio ends (or is skipped/errors). **Stop** cancels speech.
+- **Avatar/gallery:** upload an avatar per character and any number of gallery images from the character editor. Uploads stay on this machine under `config/roleplay_media/`.
 - Emoji are spoken as names (`❤️` → “red heart”).
 - **Hold Space to talk** records with the browser SpeechRecognition API; release to stop, then edit the transcript in the composer and press **Send**. It never auto-sends, and recording is blocked while a character is speaking.
 - Character notes use `notes/roleplay.md`.

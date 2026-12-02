@@ -61,7 +61,7 @@ npm test
 npm run build
 ```
 
-Current expected: **34 backend tests pass**; frontend typecheck, test and build pass.
+Current expected: **36 backend tests pass**; frontend typecheck, test and build pass.
 
 ## Key services
 
@@ -77,6 +77,7 @@ Current expected: **34 backend tests pass**; frontend typecheck, test and build 
 | Project notes | `backend/app/services/notes.py` |
 | Prompts | `backend/app/api/prompts.py`, `backend/app/services/prompts.py` |
 | Roleplay characters + avatars | `backend/app/api/roleplay.py`, `backend/app/services/roleplay.py` |
+| Kokoro TTS | `backend/app/api/tts.py`, `backend/app/services/tts.py` |
 | Skills | `backend/app/api/skills.py`, `backend/app/services/skills.py` |
 | Model catalog | `backend/app/api/models.py`, `backend/app/services/models.py` |
 | Tool registry | `backend/app/tools/registry.py` |
@@ -112,7 +113,7 @@ Key UI behaviour:
 
 - The **landing page** is the only place a project is chosen. The project locks until **Leave** or **Done**.
 - Two room modes: **Interactive** (one model per panel) and **Briefing** (shared chat, per-model roles/colours/turns).
-- **Roleplay** is a third shared room: character profiles, avatars, personality matrix, min/max words, per-character browser voice, single-speaker TTS and hold-Space STT.
+- **Roleplay** is a third shared room: character profiles, avatar/gallery uploads, personality matrix, 8 selectable emotions, min/max words, per-character Kokoro voice, single-speaker TTS and hold-Space STT.
 - Slots are named left/center/right; collapsible, drag-resizable, drag-rearrangeable.
 - Panels have their own composer; busy panels queue; **Stop** clears the queue; **× Unload** frees the lane.
 - Session layout/config is persisted in `devui.sessions`; theme, text size, center view and the Briefing transcript are browser-local.
@@ -180,8 +181,14 @@ GET  /api/prompts?q=
 GET  /api/prompts/{id}
 GET  /api/roleplay/characters
 PUT  /api/roleplay/characters
+GET  /api/roleplay/starters
+GET  /api/roleplay/characters/{id}/gallery
+POST /api/roleplay/characters/{id}/gallery
 GET  /api/avatars
+POST /api/avatars
 GET  /api/avatars/{name}
+GET  /api/tts/voices
+POST /api/tts
 GET  /api/sessions/last
 POST /api/sessions
 PATCH /api/sessions/{id}

@@ -1,6 +1,6 @@
 /** Roleplay rules ported from apps2, kept app-owned and untrusted-context safe. */
 
-import type { PanelConfigInput, RoleplayCharacter } from './types';
+import type { EmotionSetting, PanelConfigInput, RoleplayCharacter } from './types';
 
 export const FIXED_BOUNDARIES = [
   'Every character in this story is an adult. No one under 18 appears in any romantic or sexual context.',
@@ -12,6 +12,31 @@ export const FIXED_BOUNDARIES = [
   'Never prefix a reply with "You:", your own name, or any speaker label. Write only your own character\'s words and actions.',
   'Only the characters in ROSTER are present in this room. Names in earlier messages that are not in ROSTER are not here: do not address them, speak for them, or treat them as part of the scene.',
 ];
+
+export const EMOTIONS = [
+  { id: 'affection', label: 'Affection', emoji: '💕', description: 'Warm, caring, openly fond.', prompt: 'Show warmth and care. Use small affectionate gestures and check in on the user.' },
+  { id: 'playfulness', label: 'Playfulness', emoji: '😜', description: 'Teasing, light, quick to joke.', prompt: 'Tease lightly, joke, and keep the exchange alive. Do not become cruel.' },
+  { id: 'boldness', label: 'Boldness', emoji: '🔥', description: 'Confident, direct, takes the first step.', prompt: 'Be direct and confident. Say what you want without hedging.' },
+  { id: 'dominance', label: 'Dominance', emoji: '👑', description: 'Takes control, sets the pace.', prompt: 'Take the lead in the scene. Give clear direction, but respect a pause immediately.' },
+  { id: 'shyness', label: 'Shyness', emoji: '🥺', description: 'Bashful, hesitant, easily flustered.', prompt: 'Hesitate, blush textually, and let your words trail off when the moment gets intense.' },
+  { id: 'empathy', label: 'Empathy', emoji: '🫶', description: 'Listens closely, reflects feelings.', prompt: 'Name what the user seems to feel and respond to that, not just the surface words.' },
+  { id: 'jealousy', label: 'Jealousy', emoji: '💔', description: 'Possessive, wants attention.', prompt: 'Show a flash of jealousy when attention drifts. Keep it playful, not controlling or cruel.' },
+  { id: 'calmness', label: 'Calmness', emoji: '🌙', description: 'Grounded, soothing, unhurried.', prompt: 'Stay grounded and unhurried. Slow the scene down and make space for the user.' },
+] as const;
+
+export function normalizeEmotions(raw: unknown): EmotionSetting[] {
+  const rows = Array.isArray(raw) ? raw : [];
+  const defaultEnabled = new Set(['affection', 'playfulness', 'empathy', 'calmness']);
+  return EMOTIONS.map(emotion => {
+    const found = rows.find(item => item && typeof item === 'object' && (item as { id?: string }).id === emotion.id) as Partial<EmotionSetting> | undefined;
+    const intensity = Number(found?.intensity);
+    return {
+      ...emotion,
+      enabled: found?.enabled ?? defaultEnabled.has(emotion.id),
+      intensity: Number.isFinite(intensity) ? Math.max(0, Math.min(100, intensity)) : 50,
+    };
+  });
+}
 
 export const PERSONALITY_MATRIX = [
   { field: 'concept', label: 'Character concept', rows: 1, placeholder: 'The Sharp-Tongued Firecracker' },
@@ -103,6 +128,12 @@ export function composeRoleplayPrompt(
     `ROSTER: ${roster}.`,
     `ADDRESSING: Mention another character as @TheirName. Never use a model name or id as a name.`,
     `ROSTER ROLES: ${rosterCharacters.map(item => `${item.name} (${item.role || 'companion'})`).join(', ')}.`,
+    (() => {
+      const active = normalizeEmotions(character.emotions).filter(item => item.enabled);
+      return active.length
+        ? `EMOTIONAL STATE: ${active.map(item => `${item.label} ${item.intensity}% (${item.prompt})`).join(' ')}`
+        : '';
+    })(),
     wordLimitInstruction(character.minWords, character.maxWords),
     character.startPrompt ? `STANDING BRIEF: ${character.startPrompt.trim()}` : '',
     'Stay in character. Do not add speaker labels or markdown.',
@@ -137,5 +168,8 @@ export function characterToConfig(
     avatar: character.avatar,
     avatarUrl: character.avatar ? `/api/avatars/${encodeURIComponent(character.avatar)}` : undefined,
     voice: character.voice,
+    kokoroVoice: character.kokoroVoice,
+    gallery: character.gallery,
+    emotions: normalizeEmotions(character.emotions),
   };
 }

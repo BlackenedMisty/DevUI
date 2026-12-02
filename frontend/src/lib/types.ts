@@ -13,6 +13,16 @@ export type HistoryView = 'chat' | 'conversations' | 'files' | 'settings';
 export type QueueMode = 'free' | 'reset';
 export type ColorTarget = 'name' | 'text';
 
+export interface EmotionSetting {
+  id: string;
+  label: string;
+  emoji: string;
+  description: string;
+  prompt: string;
+  enabled: boolean;
+  intensity: number;
+}
+
 export interface RoleplayCharacter {
   id: string;
   name: string;
@@ -36,6 +46,9 @@ export interface RoleplayCharacter {
   avatar?: string;
   avatarUrl?: string;
   voice?: string;
+  kokoroVoice?: string;
+  gallery?: string[];
+  emotions?: EmotionSetting[];
   color: string;
   minWords: number | null;
   maxWords: number | null;
@@ -71,6 +84,9 @@ export interface AgentPanel {
   avatar?: string;
   avatarUrl?: string;
   voice?: string;
+  kokoroVoice?: string;
+  gallery?: string[];
+  emotions?: EmotionSetting[];
   status: 'idle' | 'starting' | 'running' | 'complete' | 'error' | 'cancelled';
   jobId?: string;
   error?: string;
@@ -106,6 +122,9 @@ export interface PanelConfigInput {
   avatar?: string;
   avatarUrl?: string;
   voice?: string;
+  kokoroVoice?: string;
+  gallery?: string[];
+  emotions?: EmotionSetting[];
 }
 
 export interface BriefingMessage {

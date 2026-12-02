@@ -420,3 +420,16 @@ button.center-panel__head:hover { background: var(--hover); }
   .character-form__grid { grid-template-columns: 1fr; }
 }
 .briefing__voice-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 6px 10px; color: var(--muted); font-size: 12px; }
+.gallery-item { position: relative; width: 56px; height: 56px; }
+.gallery-item img { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; }
+.gallery-item .btn { position: absolute; top: -6px; right: -6px; padding: 0; width: 18px; height: 18px; min-width: 18px; line-height: 1; }
+.emotion-grid { display: flex; flex-direction: column; gap: 6px; }
+.emotion-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) 120px 42px; gap: 8px; align-items: center; border: 1px solid var(--border); border-radius: 10px; padding: 6px 8px; }
+.emotion-row--off { opacity: 0.55; }
+.emotion-row small { color: var(--muted); font-size: 11px; }
+.emotion-value { color: var(--muted); font-size: 11px; text-align: right; }
+@media (max-width: 760px) {
+  .emotion-row { grid-template-columns: 1fr; }
+}
+.briefing__gallery { display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
+.briefing__gallery img { width: 30px; height: 30px; border-radius: 6px; object-fit: cover; }

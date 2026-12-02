@@ -22,9 +22,11 @@ describe('AudioController', () => {
     };
     Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
     Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: FakeUtterance, configurable: true });
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('no tts')));
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true });
     Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: undefined, configurable: true });
   });
@@ -40,12 +42,12 @@ describe('AudioController', () => {
     });
     const second = controller.speak({ characterId: 'b', text: 'second message', maxWords: 10 });
 
-    expect(spoken).toHaveLength(1);
+    await vi.waitFor(() => expect(spoken).toHaveLength(1));
     expect(firstDone).toBe(false);
 
     spoken[0].onend?.();
     await expect(first).resolves.toMatchObject({ status: 'ended', characterId: 'a' });
-    expect(spoken).toHaveLength(2);
+    await vi.waitFor(() => expect(spoken).toHaveLength(2));
 
     spoken[1].onend?.();
     await expect(second).resolves.toMatchObject({ status: 'ended', characterId: 'b' });

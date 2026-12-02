@@ -165,6 +165,7 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
           characterId: model.key,
           text: limited,
           voice: model.voice,
+          kokoroVoice: model.kokoroVoice,
           maxWords: model.maxWords,
         });
         setSpeakingKey('');
@@ -347,6 +348,11 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
                   {mode === 'roleplay' && model.characterRole && <small>{model.characterRole}</small>}
                   <small>{speakingKey === model.key ? 'speaking…' : thinking[model.key] ? 'thinking…' : status[model.key] ?? 'available'} · {turns[model.key] == null ? '∞' : turns[model.key]} turns</small>
                   {thinking[model.key] && <small className="briefing__thinking">{thinking[model.key].slice(-90)}</small>}
+                  {mode === 'roleplay' && model.gallery?.length ? (
+                    <div className="briefing__gallery">
+                      {model.gallery.slice(0, 4).map(name => <img key={name} src={`/api/roleplay/characters/${encodeURIComponent(model.characterId ?? '')}/gallery/${encodeURIComponent(name)}`} alt="" />)}
+                    </div>
+                  ) : null}
                 </div>
               </div>
             ))}

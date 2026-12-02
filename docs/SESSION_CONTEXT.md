@@ -29,7 +29,7 @@ DevUI grew from an empty scaffold into a working local developer chat/job runner
 - Settings: OpenCode Dark, VS Code Dark, Desktop Light; Small/Normal/Large text; center view; Git
 - `devui.sessions` persistence and `notes/` project notes; `POST /api/agents/unload`; always roots `/mnt/ssd-state/AI_SHARE` and `~/dev/github`
 - landing project creation; model runtime/text filters; shared prompt library API and skill search; ~1,100 skills and ~600 prompts exposed from the two directories
-- roleplay mode: character profiles (`/api/roleplay/characters`), avatars (`/api/avatars`), personality matrix, min/max words, per-character browser voice, single-speaker TTS, emoji-to-speech, hold-Space dictation, end-of-turn after audio
+- roleplay mode: character profiles (`/api/roleplay/characters`), avatar uploads, image gallery, 10 starter bios from `mylovely-ai.net`, 8 selectable emotions, min/max words, per-character Kokoro voices (54), browser TTS fallback, single-speaker TTS, emoji-to-speech, hold-Space dictation, end-of-turn after audio
 
 ## Repos
 
@@ -68,7 +68,7 @@ DevUI grew from an empty scaffold into a working local developer chat/job runner
 
 ## Tests
 
-- Backend: **34 passed**.
+- Backend: **36 passed**.
 - Frontend: typecheck, test, build pass.
 - Template: `next build` passes.
 - Client Center: `next build` passes.
