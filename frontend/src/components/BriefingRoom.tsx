@@ -66,6 +66,8 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
   const transcriptRef = useRef('');
   const discardRef = useRef(false);
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  const holdTimerRef = useRef<number | null>(null);
+  const recordingRef = useRef(false);
   const stopRef = useRef(false);
   const controllers = useRef<Set<AbortController>>(new Set());
   const jobIds = useRef<Record<string, string>>({});
@@ -204,6 +206,7 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
   }
 
   async function run(isIntro: boolean) {
+    audio.unlock();
     if (running) return;
     stopRef.current = false;
     setRunning(true); setError('');
@@ -218,6 +221,7 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
   }
 
   async function send() {
+    audio.unlock();
     const value = text.trim();
     if (!value) return;
     append({ role: 'user', content: value, created_at: new Date().toISOString() });
@@ -258,12 +262,14 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
     if (!discardRef.current && textValue) setText(current => current ? `${current} ${textValue}` : textValue);
     discardRef.current = false;
     setRecording(false);
+    recordingRef.current = false;
     recognitionRef.current = null;
   }
 
   function startRecording() {
+    audio.unlock();
     setSttError('');
-    if (recording || running || speakingKey) return;
+    if (recordingRef.current || running || speakingKey) return;
     const ctor = (window as unknown as { SpeechRecognition?: new () => SpeechRecognitionLike; webkitSpeechRecognition?: new () => SpeechRecognitionLike }).SpeechRecognition
       ?? (window as unknown as { webkitSpeechRecognition?: new () => SpeechRecognitionLike }).webkitSpeechRecognition;
     if (!ctor) { setSttError('This browser does not expose speech recognition. Use a Chromium browser or backend STT.'); return; }
@@ -288,8 +294,9 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
     recognizer.onend = () => commitTranscript();
     recognitionRef.current = recognizer;
     setRecording(true);
+    recordingRef.current = true;
     try { recognizer.start(); }
-    catch (exc) { setRecording(false); setSttError(String(exc)); }
+    catch (exc) { setRecording(false); recordingRef.current = false; setSttError(String(exc)); }
   }
 
   function stopRecording() {
@@ -300,39 +307,72 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
     discardRef.current = true;
     recognitionRef.current?.abort();
     setRecording(false);
+    recordingRef.current = false;
     transcriptRef.current = '';
   }
 
   useEffect(() => {
     if (!holdToTalk || mode !== 'roleplay') return;
+    const clearHold = () => {
+      if (holdTimerRef.current !== null) {
+        window.clearTimeout(holdTimerRef.current);
+        holdTimerRef.current = null;
+      }
+    };
+    const insertSpace = () => {
+      const element = composerRef.current;
+      if (!element || document.activeElement !== element) return;
+      const start = element.selectionStart ?? text.length;
+      const end = element.selectionEnd ?? start;
+      setText(current => `${current.slice(0, start)} ${current.slice(end)}`);
+      window.requestAnimationFrame(() => {
+        element.focus();
+        element.setSelectionRange(start + 1, start + 1);
+      });
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.code !== 'Space' || event.repeat) return;
       const target = event.target as HTMLElement | null;
       if (target && target !== composerRef.current && (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT')) return;
-      if (recording || running || speakingKey) return;
+      if (recordingRef.current || running || speakingKey) return;
       event.preventDefault();
-      startRecording();
+      clearHold();
+      holdTimerRef.current = window.setTimeout(() => {
+        holdTimerRef.current = null;
+        startRecording();
+      }, 750);
     };
     const onKeyUp = (event: KeyboardEvent) => {
-      if (event.code !== 'Space' || !recording) return;
+      if (event.code !== 'Space') return;
+      if (holdTimerRef.current !== null) {
+        event.preventDefault();
+        clearHold();
+        insertSpace();
+        return;
+      }
+      if (!recordingRef.current) return;
       event.preventDefault();
       stopRecording();
     };
     const onEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && recording) { event.preventDefault(); cancelRecording(); }
+      if (event.key === 'Escape' && recordingRef.current) { event.preventDefault(); cancelRecording(); }
     };
-    const onBlur = () => { if (recording) stopRecording(); };
+    const onBlur = () => {
+      clearHold();
+      if (recordingRef.current) stopRecording();
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
     window.addEventListener('keydown', onEscape);
     return () => {
+      clearHold();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('keydown', onEscape);
     };
-  }, [holdToTalk, mode, recording, running, speakingKey]);
+  }, [holdToTalk, mode, recording, running, speakingKey, text]);
 
   return (
     <div className="briefing">
@@ -360,7 +400,7 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
           <div className="briefing__controls">
             {running ? <button className="btn btn--danger" onClick={stop}>Stop</button> : <button className="btn btn--primary" onClick={() => run(!started)} disabled={messages.length === 0}>{started ? 'Continue turns' : 'Start'}</button>}
             {mode === 'roleplay' && (
-              <button className="btn" aria-pressed={voiceOn} onClick={() => { if (voiceOn) audio.cancel(); setVoiceOn(value => !value); }}>{voiceOn ? 'Voice on' : 'Voice off'}</button>
+              <button className="btn" aria-pressed={voiceOn} onClick={() => { audio.unlock(); if (voiceOn) audio.cancel(); setVoiceOn(value => !value); }}>{voiceOn ? 'Voice on' : 'Voice off'}</button>
             )}
             {running && <span className="status">working…</span>}
           </div>

@@ -26,8 +26,21 @@ export class AudioController {
   private queue: QueueItem[] = [];
   private current: QueueItem | null = null;
   private currentAudio: HTMLAudioElement | null = null;
+  private context: AudioContext | null = null;
+  private source: AudioBufferSourceNode | null = null;
   private generation = 0;
   private speaking = false;
+
+  /** Call from a click/keypress so later model audio is allowed to play. */
+  unlock(): void {
+    try {
+      if (!this.context) {
+        const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (Ctor) this.context = new Ctor();
+      }
+      if (this.context?.state === 'suspended') void this.context.resume();
+    } catch { /* no Web Audio */ }
+  }
 
   get isSpeaking(): boolean {
     return this.speaking;
@@ -52,12 +65,7 @@ export class AudioController {
     if (this.current) {
       const item = this.current;
       this.current = null;
-      if (this.currentAudio) {
-        this.currentAudio.pause();
-        this.currentAudio.src = '';
-        this.currentAudio = null;
-      }
-      try { window.speechSynthesis?.cancel(); } catch { /* unavailable */ }
+      this.stopCurrent();
       item.resolve({ status: 'cancelled', characterId: item.characterId });
     }
     this.speaking = false;
@@ -67,6 +75,7 @@ export class AudioController {
     if (this.current !== item) return;
     this.current = null;
     this.currentAudio = null;
+    this.source = null;
     this.speaking = false;
     item.resolve({ status, characterId: item.characterId });
     this.pump();
@@ -126,11 +135,27 @@ export class AudioController {
     })
       .then(response => {
         if (!response.ok) throw new Error(`tts ${response.status}`);
-        return response.blob();
+        return response.arrayBuffer();
       })
-      .then(blob => {
+      .then(async buffer => {
         if (generation !== this.generation) return;
-        const url = URL.createObjectURL(blob);
+        try {
+          if (!this.context) this.unlock();
+          const context = this.context;
+          if (context) {
+            if (context.state === 'suspended') await context.resume();
+            const decoded = await context.decodeAudioData(buffer.slice(0));
+            if (generation !== this.generation) return;
+            const source = context.createBufferSource();
+            source.buffer = decoded;
+            source.connect(context.destination);
+            this.source = source;
+            source.onended = () => { if (generation === this.generation) done('ended'); };
+            source.start();
+            return;
+          }
+        } catch { /* fall through to element / browser */ }
+        const url = URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
         const element = new Audio(url);
         this.currentAudio = element;
         element.onended = () => { revoke(url); done('ended'); };
@@ -141,6 +166,11 @@ export class AudioController {
   }
 
   private stopCurrent(): void {
+    if (this.source) {
+      try { this.source.stop(); } catch { /* already stopped */ }
+      this.source.disconnect();
+      this.source = null;
+    }
     if (this.currentAudio) {
       this.currentAudio.pause();
       this.currentAudio.src = '';
