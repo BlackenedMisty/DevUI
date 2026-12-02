@@ -1,6 +1,6 @@
 # Current State
 
-DevUI Phase 1–7 complete; P8–P11 implemented/partial.
+DevUI Phase 1–7 complete; P8–P11 implemented/partial; **P12 UI redesign built**.
 
 - Frontend React+TS+Vite, Geist. **Landing page** (continue last session, one-time project choice, Interactive/Briefing, per-model config and placement, Load warms + builds), **top menu bar** (Load model, PLAN/BUILD/REVIEW gates, Settings, Reset UI, Leave, Done), **named left/center/right slots** (collapsible, drag-resizable, drag-rearrange), **Interactive** (one model per panel, per-panel chat/composer, history views for chat/conversations/files/settings, Stop/Queue/Swap/Unload), **Briefing** (shared chat, per-model colour/role/word target/turns, Free/Reset turn modes, introductions excluded, Stop→0, notes), center Document/Chat/agent panels with Tabbed/Split/Accordion, settings themes/text, shared document, gate/job/debug panels.
 - `POST /api/agents/load` warms and `/api/agents/unload` releases a model; `/api/agents/{id}/stream` reattaches; `/api/agents/stream` accepts `context_size`, `system_prompt` and `skills`.
@@ -20,3 +20,12 @@ DevUI Phase 1–7 complete; P8–P11 implemented/partial.
 - Postgres `client-center-postgres`, `client_center`, `devui` schema. `config/.env` loaded by `run.sh`.
 - `docker-gpu`: `qwen3.5:4b`, 32k. `docker-cpu`: 3 models + qwen embeddings. NAS: 2 models.
 - No security until app protected. No `devui_writer`. No `insert_work_log`.
+
+## Known limitations
+
+- Agent/briefing turns pass tools and skills as instructions/config; **tool execution is not wired yet**. RAG retrieval is used.
+- Briefing transcript lives in `localStorage` while session metadata is in `devui.sessions`.
+- No automatic stream reattach after a page reload; resume restores the room, not an in-flight turn.
+- **Done** records a CC communication only when the project path maps to a `public.clients.project_path`.
+- Drag/resize and slot rearrangement have had light manual testing, not an automated suite.
+- The `devui` RAG index is **202 chunks** and predates the latest docs/UI edits; re-index before relying on it for recent files.

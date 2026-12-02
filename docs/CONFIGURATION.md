@@ -11,6 +11,7 @@
 /opt/dev/Nickys_AI/DevUI/config/approvals.json
 /opt/dev/Nickys_AI/DevUI/config/rag.json
 /opt/dev/Nickys_AI/DevUI/config/skills.json
+/opt/dev/Nickys_AI/DevUI/config/models.json
 /opt/dev/Nickys_AI/DevUI/config/skills/<id>/SKILL.md
 ```
 
@@ -102,14 +103,14 @@ API: `GET /api/models`, `GET /api/models/{id-or-alias}`. The chat picker sends t
 
 ```http
 POST /api/agents/load
-{ "model_id": "gemma3-1b", "context_size": 32768, "keep_alive": "30m" }
+{ "model_id": "gemma4-128k", "context_size": 32768, "keep_alive": "30m" }
 ```
 
 `POST /api/agents/stream` accepts optional per-agent settings:
 
 ```json
 {
-  "model_id": "gemma3-1b",
+  "model_id": "gemma4-128k",
   "prompt": "Summarise the plan",
   "context_size": 32768,
   "system_prompt": "You are a planner.",
@@ -117,12 +118,12 @@ POST /api/agents/load
 }
 ```
 
-Skills are appended to the system prompt. `GET /api/skills` lists what the configure page offers.
+Skills are appended to the system prompt. `GET /api/skills` lists what the configure page offers; `GET /api/prompts` lists prompt/command files.
 
 `POST /api/agents/unload` releases a model from its lane:
 
 ```json
-{ "model_id": "gemma3-1b" }
+{ "model_id": "gemma4-128k" }
 ```
 
 `GET /api/agents/{job_id}/stream` reattaches to a running/completed agent job.

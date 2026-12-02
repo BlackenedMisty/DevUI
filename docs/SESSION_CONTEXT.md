@@ -1,4 +1,4 @@
-# Session context — 2026-12-01
+# Session context — 2026-12-02
 
 This document is intended to be embedded in RAG so the local DevUI agent can be tested on the real build session.
 
@@ -127,6 +127,11 @@ Expected answer anchors:
 - DevUI GitHub remote uses account name in URL; no token in URL.
 - Client Center has 1 local commit ahead (design gallery) not pushed.
 - Beluchis has 3 local commits ahead, not pushed.
+- DevUI has local commits ahead, not pushed (push is owner-confirmed only).
+- Tool/skill execution is not wired into agent or briefing turns; RAG is used.
+- Briefing transcript is browser-cached; session metadata is in `devui.sessions`.
+- No automatic stream reattach after reload.
+- RAG index is 202 chunks and predates the latest docs/UI edits; re-index before relying on it.
 - Formal accessibility audit not done.
 - RAG CPU indexing is slow.
 - No production deploy.
