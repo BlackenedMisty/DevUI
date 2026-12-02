@@ -6,12 +6,41 @@ export type TextSize = 'small' | 'normal' | 'large';
 export type CenterMode = 'tabbed' | 'split' | 'accordion';
 export type Interaction = 'interactive' | 'oneshot';
 
-export type AppMode = 'interactive' | 'briefing';
+export type AppMode = 'interactive' | 'briefing' | 'roleplay';
 export type PanelSlot = 'left' | 'right' | 'center';
 export type Placement = PanelSlot | 'auto' | 'all';
 export type HistoryView = 'chat' | 'conversations' | 'files' | 'settings';
 export type QueueMode = 'free' | 'reset';
 export type ColorTarget = 'name' | 'text';
+
+export interface RoleplayCharacter {
+  id: string;
+  name: string;
+  handle?: string;
+  role?: string;
+  bio?: string;
+  personality: string;
+  systemPrompt?: string;
+  startPrompt?: string;
+  concept?: string;
+  archetype?: string;
+  vibe?: string;
+  traits?: string;
+  dialogue?: string;
+  tips?: string;
+  genre?: string;
+  pronouns?: string;
+  dynamic?: string;
+  model: string;
+  lane: Lane;
+  avatar?: string;
+  avatarUrl?: string;
+  voice?: string;
+  color: string;
+  minWords: number | null;
+  maxWords: number | null;
+  turns: number | null;
+}
 
 export interface PanelMessage {
   role: 'user' | 'assistant' | 'system';
@@ -32,9 +61,16 @@ export interface AgentPanel {
   interaction: Interaction;
   color: string;
   colorTarget: ColorTarget;
-  replyWords: number | null;
+  minWords: number | null;
+  maxWords: number | null;
   turns: number | null;
   tools: string[];
+  characterId?: string;
+  characterName?: string;
+  characterRole?: string;
+  avatar?: string;
+  avatarUrl?: string;
+  voice?: string;
   status: 'idle' | 'starting' | 'running' | 'complete' | 'error' | 'cancelled';
   jobId?: string;
   error?: string;
@@ -60,9 +96,16 @@ export interface PanelConfigInput {
   interaction: Interaction;
   color: string;
   colorTarget: ColorTarget;
-  replyWords: number | null;
+  minWords: number | null;
+  maxWords: number | null;
   turns: number | null;
   tools: string[];
+  characterId?: string;
+  characterName?: string;
+  characterRole?: string;
+  avatar?: string;
+  avatarUrl?: string;
+  voice?: string;
 }
 
 export interface BriefingMessage {
@@ -70,6 +113,8 @@ export interface BriefingMessage {
   content: string;
   label?: string;
   modelId?: string;
+  characterId?: string;
+  avatarUrl?: string;
   color?: string;
   colorTarget?: ColorTarget;
   created_at: string;

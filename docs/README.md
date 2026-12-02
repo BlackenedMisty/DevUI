@@ -16,6 +16,7 @@ DevUI is a single-user local developer chat and job runner.
 - **Landing page** — continue the last session or start a new one. Pick the project once (or create it with **＋ New project**), choose **Interactive** or **Briefing**, add models, then **Load project**.
 - **Interactive** — one model per named left/center/right panel. Each panel has its own chat, history, composer, queue, Stop, Swap and Unload.
 - **Briefing** — models share one chat with per-model roles, colours, turn counts and word targets.
+- **Roleplay** — Briefing with character profiles: avatars, personality matrix, per-character voice, min/max words, single-speaker TTS and hold-Space dictation.
 - **Sessions** — layout, panels and per-model config persist in `devui.sessions`. **Leave** keeps a session resumable; **Done** completes it and notifies the linked Client Center client when one exists.
 - **Notes** — saved in `<project>/notes/`; one file per model in Interactive, `briefing.md` in Briefing.
 - **Prompts and skills** — search shared libraries from the model config page; using a prompt fills the system prompt.
@@ -45,6 +46,6 @@ curl http://127.0.0.1:8200/health
 Tests:
 
 ```bash
-cd backend && .venv/bin/pytest -q          # 31 passed
+cd backend && .venv/bin/pytest -q          # 34 passed
 cd frontend && npm run typecheck && npm test && npm run build
 ```

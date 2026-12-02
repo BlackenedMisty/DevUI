@@ -37,7 +37,9 @@ function makePanel(config: PanelConfigInput, slot: PanelSlot): AgentPanel {
     modelId: config.modelId, label: config.label, lane: config.lane, model: config.model, slot,
     contextSize: config.contextSize, systemPrompt: config.systemPrompt, skills: config.skills,
     interaction: config.interaction, color: config.color, colorTarget: config.colorTarget,
-    replyWords: config.replyWords, turns: config.turns, tools: config.tools,
+    minWords: config.minWords, maxWords: config.maxWords, turns: config.turns, tools: config.tools,
+    characterId: config.characterId, characterName: config.characterName, characterRole: config.characterRole,
+    avatar: config.avatar, avatarUrl: config.avatarUrl, voice: config.voice,
     status: 'idle', content: '', messages: [], queued: [], history: 'chat', startedAt: Date.now(), elapsed: 0, prompt: ''
   };
 }
@@ -47,7 +49,20 @@ function panelToConfig(panel: AgentPanel): PanelConfigInput {
     modelId: panel.modelId, label: panel.label, lane: panel.lane, model: panel.model, slot: panel.slot,
     contextSize: panel.contextSize, systemPrompt: panel.systemPrompt, skills: panel.skills,
     interaction: panel.interaction, color: panel.color, colorTarget: panel.colorTarget,
-    replyWords: panel.replyWords, turns: panel.turns, tools: panel.tools
+    minWords: panel.minWords, maxWords: panel.maxWords, turns: panel.turns, tools: panel.tools,
+    characterId: panel.characterId, characterName: panel.characterName, characterRole: panel.characterRole,
+    avatar: panel.avatar, avatarUrl: panel.avatarUrl, voice: panel.voice
+  };
+}
+
+function normalizeConfig(raw: Partial<PanelConfigInput> & { replyWords?: number | null }): PanelConfigInput {
+  return {
+    modelId: raw.modelId ?? '', label: raw.label ?? raw.modelId ?? 'Model', lane: raw.lane ?? 'docker-gpu', model: raw.model ?? '',
+    slot: raw.slot ?? 'auto', contextSize: raw.contextSize ?? 32768, systemPrompt: raw.systemPrompt ?? '',
+    skills: raw.skills ?? [], interaction: raw.interaction ?? 'interactive', color: raw.color ?? '#60a5fa',
+    colorTarget: raw.colorTarget ?? 'text', minWords: raw.minWords ?? null, maxWords: raw.maxWords ?? raw.replyWords ?? null,
+    turns: raw.turns ?? null, tools: raw.tools ?? [], characterId: raw.characterId, characterName: raw.characterName,
+    characterRole: raw.characterRole, avatar: raw.avatar, avatarUrl: raw.avatarUrl, voice: raw.voice,
   };
 }
 
@@ -57,8 +72,10 @@ function normalizePanel(raw: Partial<AgentPanel>): AgentPanel {
     modelId: raw.modelId ?? '', label: raw.label ?? raw.modelId ?? 'Model', lane: raw.lane ?? 'docker-gpu', model: raw.model ?? '',
     slot: raw.slot ?? 'center', contextSize: raw.contextSize ?? 32768, systemPrompt: raw.systemPrompt ?? '',
     skills: raw.skills ?? [], interaction: raw.interaction ?? 'interactive', color: raw.color ?? '#60a5fa',
-    colorTarget: raw.colorTarget ?? 'text', replyWords: raw.replyWords ?? null, turns: raw.turns ?? null,
-    tools: raw.tools ?? [], status: 'idle', jobId: undefined, error: undefined, content: raw.content ?? '',
+    colorTarget: raw.colorTarget ?? 'text', minWords: raw.minWords ?? null, maxWords: raw.maxWords ?? (raw as { replyWords?: number | null }).replyWords ?? null, turns: raw.turns ?? null,
+    tools: raw.tools ?? [], characterId: raw.characterId, characterName: raw.characterName, characterRole: raw.characterRole,
+    avatar: raw.avatar, avatarUrl: raw.avatarUrl, voice: raw.voice,
+    status: 'idle', jobId: undefined, error: undefined, content: raw.content ?? '',
     messages: raw.messages ?? [], queued: raw.queued ?? [], history: raw.history ?? 'chat', startedAt: Date.now(), elapsed: 0, prompt: raw.prompt ?? ''
   };
 }
@@ -67,7 +84,7 @@ function buildPanels(configs: PanelConfigInput[], mode: AppMode, existing: Agent
   const created: AgentPanel[] = [];
   let state = [...existing];
   for (const config of configs) {
-    if (mode === 'briefing') {
+    if (mode === 'briefing' || mode === 'roleplay') {
       const panel = makePanel(config, 'center');
       created.push(panel); state = [...state, panel];
       continue;
@@ -109,6 +126,7 @@ export default function App() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [projectId, setProjectId] = useState('');
   const [appMode, setAppMode] = useState<AppMode>('interactive');
+  const isSharedRoom = appMode === 'briefing' || appMode === 'roleplay';
   const [gateMode, setGateMode] = useState<Mode>(() => readStored<Mode>('devui.gateMode', 'PLAN'));
   const [panels, setPanels] = useState<AgentPanel[]>([]);
   const [briefingModels, setBriefingModels] = useState<PanelConfigInput[]>([]);
@@ -199,7 +217,7 @@ export default function App() {
     const id = setTimeout(() => {
       api.updateSession(sessionId, {
         panels: persistPanels(panels),
-        per_model: appMode === 'briefing' ? briefingModels : panels.map(panelToConfig),
+        per_model: isSharedRoom ? briefingModels : panels.map(panelToConfig),
         layout: { ...layout, queueMode: layout.queueMode },
         mode: appMode
       }).catch(() => undefined);
@@ -232,10 +250,10 @@ export default function App() {
       const session = await api.createSession({
         project_id: args.projectId, mode: args.mode, panels: persistPanels(built),
         per_model: args.configs, layout: nextLayout, stage: 'active',
-        notes_path: `notes/${args.mode === 'briefing' ? 'briefing.md' : 'session.md'}`
+        notes_path: `notes/${args.mode === 'briefing' ? 'briefing.md' : args.mode === 'roleplay' ? 'roleplay.md' : 'session.md'}`
       });
       setSessionId(session.id); setProjectId(args.projectId); setAppMode(args.mode);
-      setPanels(built); setBriefingModels(args.mode === 'briefing' ? args.configs : []);
+      setPanels(built); setBriefingModels(args.mode === 'briefing' || args.mode === 'roleplay' ? args.configs : []);
       setLayout(nextLayout); setCenterActive('doc'); setActiveConversationId(null); setMessages([]);
       setScreen('app'); writeStored(STORAGE.lastProject, args.projectId);
       return { ok: true };
@@ -248,12 +266,12 @@ export default function App() {
     setBusy(true); setError(null);
     try {
       const saved = (session.panels ?? []).map(normalizePanel);
-      const perModel = (session.per_model ?? []) as PanelConfigInput[];
+      const perModel = (session.per_model ?? []).map(normalizeConfig);
       if (rewarm) await warmConfigs(perModel.length ? perModel : saved.map(panelToConfig));
       const savedLayout = (session.layout ?? {}) as Partial<Layout>;
       setSessionId(session.id); setProjectId(session.project_id); setAppMode(session.mode);
       setPanels(saved);
-      setBriefingModels(session.mode === 'briefing' ? (perModel.length ? perModel : saved.map(panelToConfig)) : []);
+      setBriefingModels(session.mode === 'briefing' || session.mode === 'roleplay' ? (perModel.length ? perModel : saved.map(panelToConfig)) : []);
       setLayout({ ...DEFAULT_LAYOUT, ...savedLayout });
       setCenterActive('doc'); setScreen('app');
       return { ok: true };
@@ -266,7 +284,7 @@ export default function App() {
     if (!sessionId) return;
     await api.updateSession(sessionId, {
       panels: persistPanels(panels),
-      per_model: appMode === 'briefing' ? briefingModels : panels.map(panelToConfig),
+      per_model: isSharedRoom ? briefingModels : panels.map(panelToConfig),
       layout: { ...layout },
       mode: appMode
     }).catch(() => undefined);
@@ -282,7 +300,7 @@ export default function App() {
   async function done() {
     await persistNow();
     if (sessionId) await api.doneSession(sessionId).catch(() => undefined);
-    const models = (appMode === 'briefing' ? briefingModels : panels).map(item => item.label).join(', ');
+    const models = (isSharedRoom ? briefingModels : panels).map(item => item.label).join(', ');
     await api.notifyDone({
       project_id: projectId, session_id: sessionId ?? undefined,
       summary: `DevUI ${appMode} session completed for ${projectName}. Models: ${models || 'none'}. Notes are in the project notes folder.`
@@ -304,7 +322,7 @@ export default function App() {
   async function addModel(config: PanelConfigInput) {
     const result = await api.loadAgent({ model_id: config.modelId, context_size: config.contextSize });
     if (!result.ok) return { ok: false, error: result.error || 'Could not warm that model.' };
-    if (appMode === 'briefing') {
+    if (isSharedRoom) {
       setBriefingModels(current => [...current, { ...config, slot: 'center' }]);
       return { ok: true };
     }
@@ -404,7 +422,7 @@ export default function App() {
           setPanels(current => current.map(item => item.key === key ? { ...item, content: full } : item));
         }
         if (event === 'done') {
-          const finalContent = limitWords(String(data.content ?? '') || full, panel.replyWords);
+          const finalContent = limitWords(String(data.content ?? '') || full, panel.maxWords);
           setPanels(current => current.map(item => item.key === key
             ? { ...item, status: 'complete', thinking, content: finalContent, messages: [...item.messages, { role: 'assistant', content: finalContent, created_at: new Date().toISOString() }] }
             : item));
@@ -565,8 +583,8 @@ export default function App() {
         onDone={() => { void done(); }}
       />
 
-      {appMode === 'briefing' ? (
-        <BriefingRoom sessionId={sessionId} projectId={projectId} projectName={projectName} models={briefingModels} queueMode={layout.queueMode} />
+      {isSharedRoom ? (
+        <BriefingRoom sessionId={sessionId} projectId={projectId} projectName={projectName} models={briefingModels} queueMode={layout.queueMode} mode={appMode} />
       ) : (
         <div className="shell" style={{ gridTemplateColumns: `${leftColumn} minmax(0, 1fr) ${rightColumn}` }}>
           <Slot side="left" width={layout.leftWidth} open={layout.leftOpen} label="Left" onWidth={width => setLayout(current => ({ ...current, leftWidth: width }))} onToggle={() => setLayout(current => ({ ...current, leftOpen: !current.leftOpen }))} onDropPanel={key => movePanel(key, 'left')}>

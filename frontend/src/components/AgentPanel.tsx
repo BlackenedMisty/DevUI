@@ -32,7 +32,8 @@ export function AgentPanelView({ panel, mode, projectId, conversations, onHistor
   const [settings, setSettings] = useState({
     contextSize: panel.contextSize,
     systemPrompt: panel.systemPrompt,
-    replyWords: panel.replyWords == null ? '' : String(panel.replyWords),
+    minWords: panel.minWords == null ? '' : String(panel.minWords),
+    maxWords: panel.maxWords == null ? '' : String(panel.maxWords),
     turns: panel.turns == null ? '' : String(panel.turns),
     color: panel.color,
     colorTarget: panel.colorTarget,
@@ -50,13 +51,14 @@ export function AgentPanelView({ panel, mode, projectId, conversations, onHistor
     setSettings({
       contextSize: panel.contextSize,
       systemPrompt: panel.systemPrompt,
-      replyWords: panel.replyWords == null ? '' : String(panel.replyWords),
+      minWords: panel.minWords == null ? '' : String(panel.minWords),
+    maxWords: panel.maxWords == null ? '' : String(panel.maxWords),
       turns: panel.turns == null ? '' : String(panel.turns),
       color: panel.color,
       colorTarget: panel.colorTarget,
       skills: panel.skills.join(', ')
     });
-  }, [panel.history, panel.contextSize, panel.systemPrompt, panel.replyWords, panel.turns, panel.color, panel.colorTarget, panel.skills]);
+  }, [panel.history, panel.contextSize, panel.systemPrompt, panel.minWords, panel.maxWords, panel.turns, panel.color, panel.colorTarget, panel.skills]);
 
   useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }); }, [panel.messages.length, panel.content]);
 
@@ -77,7 +79,8 @@ export function AgentPanelView({ panel, mode, projectId, conversations, onHistor
     onUpdate({
       contextSize: Number(settings.contextSize) || panel.contextSize,
       systemPrompt: settings.systemPrompt,
-      replyWords: settings.replyWords.trim() ? Number(settings.replyWords) : null,
+      minWords: settings.minWords.trim() ? Number(settings.minWords) : null,
+      maxWords: settings.maxWords.trim() ? Number(settings.maxWords) : null,
       turns: settings.turns.trim() ? Number(settings.turns) : null,
       color: settings.color,
       colorTarget: settings.colorTarget,
@@ -85,8 +88,8 @@ export function AgentPanelView({ panel, mode, projectId, conversations, onHistor
     });
   }
 
-  const nameStyle = mode === 'briefing' && panel.colorTarget === 'name' ? { color: panel.color } : undefined;
-  const textStyle = mode === 'briefing' && panel.colorTarget === 'text' ? { color: panel.color } : undefined;
+  const nameStyle = mode !== 'interactive' && panel.colorTarget === 'name' ? { color: panel.color } : undefined;
+  const textStyle = mode !== 'interactive' && panel.colorTarget === 'text' ? { color: panel.color } : undefined;
   const busy = panel.status === 'running' || panel.status === 'starting';
 
   return (
@@ -134,7 +137,7 @@ export function AgentPanelView({ panel, mode, projectId, conversations, onHistor
             {busy && <button type="button" className="btn btn--danger" onClick={onStop}>Stop</button>}
             <button type="submit" className="btn btn--primary" disabled={!text.trim()}>{busy ? 'Queue' : 'Send'}</button>
           </form>
-          <p className="hint">{panel.contextSize.toLocaleString()} ctx · {panel.replyWords ? `${panel.replyWords} word target` : 'no word target'} · {panel.skills.length} skills</p>
+          <p className="hint">{panel.contextSize.toLocaleString()} ctx · {panel.minWords || panel.maxWords ? `${panel.minWords ?? 0}–${panel.maxWords ?? '∞'} words` : 'no word bounds'} · {panel.skills.length} skills</p>
         </div>
       )}
 
@@ -175,7 +178,8 @@ export function AgentPanelView({ panel, mode, projectId, conversations, onHistor
           <label className="config-field"><span>Context size</span><input type="number" min={1024} step={1024} value={settings.contextSize} onChange={e => setSettings({ ...settings, contextSize: Number(e.target.value) })} /></label>
           <label className="config-field"><span>System prompt / role</span><textarea rows={4} value={settings.systemPrompt} onChange={e => setSettings({ ...settings, systemPrompt: e.target.value })} /></label>
           <div className="config-grid">
-            <label className="config-field"><span>Reply words</span><input type="number" min={10} step={10} value={settings.replyWords} onChange={e => setSettings({ ...settings, replyWords: e.target.value })} placeholder="No limit" /></label>
+            <label className="config-field"><span>Min words</span><input type="number" min={0} step={10} value={settings.minWords} onChange={e => setSettings({ ...settings, minWords: e.target.value })} placeholder="No minimum" /></label>
+            <label className="config-field"><span>Max words</span><input type="number" min={1} step={10} value={settings.maxWords} onChange={e => setSettings({ ...settings, maxWords: e.target.value })} placeholder="No maximum" /></label>
             <label className="config-field"><span>Turns (briefing)</span><input type="number" min={0} step={1} value={settings.turns} onChange={e => setSettings({ ...settings, turns: e.target.value })} placeholder="Unlimited" /></label>
           </div>
           <div className="config-grid">

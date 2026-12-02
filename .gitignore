@@ -8,3 +8,6 @@ __pycache__
 .pytest_cache
 *.pyc
 *.egg-info
+config/roleplay_characters.json
+config/roleplay_rooms.json
+config/roleplay_templates.json

@@ -36,8 +36,8 @@ async def create_session(body: dict):
     mode = str(body.get("mode", "interactive")).strip()
     if not project_id:
         raise HTTPException(400, "project_id is required")
-    if mode not in {"interactive", "briefing"}:
-        raise HTTPException(400, "mode must be interactive or briefing")
+    if mode not in {"interactive", "briefing", "roleplay"}:
+        raise HTTPException(400, "mode must be interactive, briefing or roleplay")
     _project_or_404(project_id)
     item = await sessions.create(
         project_id=project_id,

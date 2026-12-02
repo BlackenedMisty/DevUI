@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, cancelAgent, streamAgent } from '../lib/api';
 import { limitWords, readStored, writeStored } from '../lib/ui';
+import { wordLimitInstruction } from '../lib/roleplayRules';
+import { audio } from '../lib/audio';
 import { Slot } from './Slot';
-import type { BriefingMessage, PanelConfigInput, QueueMode } from '../lib/types';
+import type { AppMode, BriefingMessage, PanelConfigInput, QueueMode } from '../lib/types';
 
 interface Props {
   sessionId: string | null;
@@ -10,9 +12,22 @@ interface Props {
   projectName: string;
   models: PanelConfigInput[];
   queueMode: QueueMode;
+  mode?: AppMode;
 }
 
 type Model = PanelConfigInput & { key: string };
+
+type SpeechRecognitionLike = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+};
 
 function transcript(messages: BriefingMessage[]): string {
   return messages
@@ -22,9 +37,10 @@ function transcript(messages: BriefingMessage[]): string {
     .join('\n\n');
 }
 
-export function BriefingRoom({ sessionId, projectId, projectName, models: rawModels, queueMode }: Props) {
+export function BriefingRoom({ sessionId, projectId, projectName, models: rawModels, queueMode, mode = 'briefing' }: Props) {
   const models = useMemo<Model[]>(() => rawModels.map((model, index) => ({ ...model, key: `brief-${model.modelId}-${index}` })), [rawModels]);
-  const storedKey = sessionId ? `devui.briefing.${sessionId}` : 'devui.briefing.draft';
+  const notesName = mode === 'roleplay' ? 'roleplay.md' : 'briefing.md';
+  const storedKey = sessionId ? `devui.${mode}.${sessionId}` : `devui.${mode}.draft`;
   const initialMessages = readStored<BriefingMessage[]>(storedKey, []);
   const [messages, setMessages] = useState<BriefingMessage[]>(initialMessages);
   const [status, setStatus] = useState<Record<string, string>>({});
@@ -41,6 +57,15 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
   const [rightWidth, setRightWidth] = useState(320);
   const [notesReady, setNotesReady] = useState(false);
   const [knowledge, setKnowledge] = useState('');
+  const [voiceOn, setVoiceOn] = useState(mode === 'roleplay');
+  const [speakingKey, setSpeakingKey] = useState('');
+  const [holdToTalk, setHoldToTalk] = useState(mode === 'roleplay');
+  const [recording, setRecording] = useState(false);
+  const [sttError, setSttError] = useState('');
+  const recognitionRef = useRef<{ stop: () => void; abort: () => void } | null>(null);
+  const transcriptRef = useRef('');
+  const discardRef = useRef(false);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const stopRef = useRef(false);
   const controllers = useRef<Set<AbortController>>(new Set());
   const jobIds = useRef<Record<string, string>>({});
@@ -58,15 +83,16 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
   }, [models]);
 
   useEffect(() => {
-    api.readNote(projectId, 'briefing.md').then(data => { setNotes(data.content ?? ''); setNotesReady(true); }).catch(() => setNotesReady(true));
-  }, [projectId]);
+    api.readNote(projectId, notesName).then(data => { setNotes(data.content ?? ''); setNotesReady(true); }).catch(() => setNotesReady(true));
+  }, [projectId, notesName]);
 
   useEffect(() => {
     if (!notesReady) return;
-    const id = setTimeout(() => { api.writeNote(projectId, 'briefing.md', notes).catch(() => undefined); }, 1200);
+    const id = setTimeout(() => { api.writeNote(projectId, notesName, notes).catch(() => undefined); }, 1200);
     return () => clearTimeout(id);
-  }, [notes, notesReady, projectId]);
+  }, [notes, notesReady, projectId, notesName]);
 
+  useEffect(() => () => { audio.cancel(); }, []);
   useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }); }, [messages.length]);
   useEffect(() => { writeStored(storedKey, messages); }, [messages, storedKey]);
 
@@ -83,7 +109,7 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
   }
 
   function promptFor(model: Model, instruction: string): string {
-    const words = model.replyWords ? `Keep replies to about ${model.replyWords} words. Break the work down to fit.` : '';
+    const words = wordLimitInstruction(model.minWords, model.maxWords);
     const skills = model.skills.length ? `Skills: ${model.skills.join(', ')}.` : '';
     const tools = model.tools.length ? `Tools available: ${model.tools.join(', ')}. Use them only when they help.` : '';
     const role = model.systemPrompt ? `Your role: ${model.systemPrompt}` : '';
@@ -126,12 +152,23 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
       }).catch(() => resolve()).finally(() => { controllers.current.delete(controller); });
     });
     if (jobId) jobIds.current[model.key] = jobId;
-    const limited = limitWords(content.trim(), model.replyWords);
+    const limited = limitWords(content.trim(), model.maxWords);
     if (limited) {
       append({
         role: 'assistant', content: limited, label: model.label, modelId: model.modelId,
+        characterId: model.characterId, avatarUrl: model.avatarUrl,
         color: model.color, colorTarget: model.colorTarget, created_at: new Date().toISOString()
       });
+      if (!stopRef.current && voiceOn && mode === 'roleplay') {
+        setSpeakingKey(model.key);
+        await audio.speak({
+          characterId: model.key,
+          text: limited,
+          voice: model.voice,
+          maxWords: model.maxWords,
+        });
+        setSpeakingKey('');
+      }
     }
     setStatus(current => ({ ...current, [model.key]: 'available' }));
     setThinking(current => ({ ...current, [model.key]: '' }));
@@ -196,6 +233,8 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
 
   function stop() {
     stopRef.current = true;
+    audio.cancel();
+    setSpeakingKey('');
     controllers.current.forEach(controller => controller.abort());
     controllers.current.clear();
     Object.values(jobIds.current).forEach(id => { if (id) cancelAgent(id).catch(() => undefined); });
@@ -212,18 +251,101 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
     setNotes(current => `${current}${current ? '\n\n---\n\n' : ''}${body}`);
   }
 
+  function commitTranscript() {
+    const textValue = transcriptRef.current.trim();
+    transcriptRef.current = '';
+    if (!discardRef.current && textValue) setText(current => current ? `${current} ${textValue}` : textValue);
+    discardRef.current = false;
+    setRecording(false);
+    recognitionRef.current = null;
+  }
+
+  function startRecording() {
+    setSttError('');
+    if (recording || running || speakingKey) return;
+    const ctor = (window as unknown as { SpeechRecognition?: new () => SpeechRecognitionLike; webkitSpeechRecognition?: new () => SpeechRecognitionLike }).SpeechRecognition
+      ?? (window as unknown as { webkitSpeechRecognition?: new () => SpeechRecognitionLike }).webkitSpeechRecognition;
+    if (!ctor) { setSttError('This browser does not expose speech recognition. Use a Chromium browser or backend STT.'); return; }
+    const recognizer = new ctor();
+    recognizer.lang = 'en-US';
+    recognizer.continuous = true;
+    recognizer.interimResults = true;
+    transcriptRef.current = '';
+    discardRef.current = false;
+    recognizer.onresult = event => {
+      let finalText = '';
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const result = event.results[index];
+        if (result.isFinal) finalText += result[0]?.transcript ?? '';
+      }
+      if (finalText) transcriptRef.current = `${transcriptRef.current} ${finalText}`.trim();
+    };
+    recognizer.onerror = event => {
+      if (event.error !== 'aborted') setSttError(`Speech recognition: ${event.error ?? 'error'}`);
+      discardRef.current = true;
+    };
+    recognizer.onend = () => commitTranscript();
+    recognitionRef.current = recognizer;
+    setRecording(true);
+    try { recognizer.start(); }
+    catch (exc) { setRecording(false); setSttError(String(exc)); }
+  }
+
+  function stopRecording() {
+    recognitionRef.current?.stop();
+  }
+
+  function cancelRecording() {
+    discardRef.current = true;
+    recognitionRef.current?.abort();
+    setRecording(false);
+    transcriptRef.current = '';
+  }
+
+  useEffect(() => {
+    if (!holdToTalk || mode !== 'roleplay') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== 'Space' || event.repeat) return;
+      const target = event.target as HTMLElement | null;
+      if (target && target !== composerRef.current && (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT')) return;
+      if (recording || running || speakingKey) return;
+      event.preventDefault();
+      startRecording();
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.code !== 'Space' || !recording) return;
+      event.preventDefault();
+      stopRecording();
+    };
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && recording) { event.preventDefault(); cancelRecording(); }
+    };
+    const onBlur = () => { if (recording) stopRecording(); };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('keydown', onEscape);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('keydown', onEscape);
+    };
+  }, [holdToTalk, mode, recording, running, speakingKey]);
+
   return (
     <div className="briefing">
       <Slot side="left" width={leftWidth} open={leftOpen} label="Briefing status" onWidth={setLeftWidth} onToggle={() => setLeftOpen(v => !v)} onDropPanel={() => undefined}>
-        <section className="panel-surface briefing__status" aria-label="Briefing status">
-          <header className="panel-surface__head"><strong>Briefing status</strong><span className="chip">{queueMode} mode</span></header>
+        <section className="panel-surface briefing__status" aria-label={mode === 'roleplay' ? 'Roleplay characters' : 'Briefing status'}>
+          <header className="panel-surface__head"><strong>{mode === 'roleplay' ? 'Characters' : 'Briefing status'}</strong><span className="chip">{queueMode} mode</span></header>
           <div className="briefing__model-list">
             {models.map(model => (
               <div key={model.key} className="briefing__model">
-                <span className="agent-dot" style={{ background: model.color }} />
+                {model.avatarUrl ? <img className="briefing__avatar" src={model.avatarUrl} alt="" /> : <span className="agent-dot" style={{ background: model.color }} />}
                 <div className="briefing__model-text">
                   <b style={model.colorTarget === 'name' ? { color: model.color } : undefined}>{model.label}</b>
-                  <small>{thinking[model.key] ? 'thinking…' : status[model.key] ?? 'available'} · {turns[model.key] == null ? '∞' : turns[model.key]} turns</small>
+                  {mode === 'roleplay' && model.characterRole && <small>{model.characterRole}</small>}
+                  <small>{speakingKey === model.key ? 'speaking…' : thinking[model.key] ? 'thinking…' : status[model.key] ?? 'available'} · {turns[model.key] == null ? '∞' : turns[model.key]} turns</small>
                   {thinking[model.key] && <small className="briefing__thinking">{thinking[model.key].slice(-90)}</small>}
                 </div>
               </div>
@@ -231,19 +353,23 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
           </div>
           <div className="briefing__controls">
             {running ? <button className="btn btn--danger" onClick={stop}>Stop</button> : <button className="btn btn--primary" onClick={() => run(!started)} disabled={messages.length === 0}>{started ? 'Continue turns' : 'Start'}</button>}
+            {mode === 'roleplay' && (
+              <button className="btn" aria-pressed={voiceOn} onClick={() => { if (voiceOn) audio.cancel(); setVoiceOn(value => !value); }}>{voiceOn ? 'Voice on' : 'Voice off'}</button>
+            )}
             {running && <span className="status">working…</span>}
           </div>
-          <p className="hint">Introductions do not count as turns. Stop sets all turns to 0 and waits for you.</p>
+          <p className="hint">Introductions do not count as turns. Stop sets all turns to 0, cancels speech and waits for you.</p>
         </section>
       </Slot>
 
       <main className="briefing__chat">
-        <header className="briefing__head"><b>Briefing room</b><span className="chip">{projectName}</span></header>
+        <header className="briefing__head"><b>{mode === 'roleplay' ? 'Roleplay room' : 'Briefing room'}</b><span className="chip">{projectName}</span></header>
         <div className="briefing__messages">
-          {messages.length === 0 && <div className="empty"><h1>Briefing</h1><p>Send the first message or topic. The models introduce themselves, then take turns.</p></div>}
+          {messages.length === 0 && <div className="empty"><h1>{mode === 'roleplay' ? 'Roleplay' : 'Briefing'}</h1><p>{mode === 'roleplay' ? 'Send the first line. The characters introduce themselves, then take turns.' : 'Send the first message or topic. The models introduce themselves, then take turns.'}</p></div>}
           {messages.map((message, index) => (
             <article key={index} className={`briefing__msg briefing__msg--${message.role}`}>
               <div className="briefing__msg-head" style={message.colorTarget === 'name' ? { color: message.color } : undefined}>
+                {message.avatarUrl && message.role !== 'user' && <img className="briefing__avatar" src={message.avatarUrl} alt="" />}
                 {message.role === 'user' ? 'You' : message.label ?? 'System'}
               </div>
               <div className="briefing__msg-body" style={message.colorTarget === 'text' ? { color: message.color } : undefined}>{message.content}</div>
@@ -252,19 +378,26 @@ export function BriefingRoom({ sessionId, projectId, projectName, models: rawMod
           <div ref={bottom} />
         </div>
         <form className="panel-composer briefing__composer" onSubmit={e => { e.preventDefault(); void send(); }}>
-          <textarea rows={2} value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder="Set the topic, ask a question, or direct the room…" />
+          <textarea ref={composerRef} rows={2} value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder={mode === 'roleplay' ? 'Hold Space to record, or type. Release, edit, then Send.' : 'Set the topic, ask a question, or direct the room…'} />
           <button className="btn btn--primary" type="submit" disabled={!text.trim()}>{running ? 'Queue' : 'Send'}</button>
         </form>
+        {mode === 'roleplay' && (
+          <div className="briefing__voice-row">
+            <label className="check"><input type="checkbox" checked={holdToTalk} onChange={e => setHoldToTalk(e.target.checked)} /> Hold Space to talk</label>
+            <span className={`chip ${recording ? 'chip--warn' : ''}`}>{recording ? 'recording…' : speakingKey ? 'speaking…' : 'ready'}</span>
+            {sttError && <span className="status btn--danger">{sttError}</span>}
+          </div>
+        )}
         {error && <p role="alert" className="status btn--danger">{error}</p>}
       </main>
 
       <Slot side="right" width={rightWidth} open={rightOpen} label="Briefing notes" onWidth={setRightWidth} onToggle={() => setRightOpen(v => !v)} onDropPanel={() => undefined}>
         <section className="panel-surface briefing__notes" aria-label="Briefing notes">
-          <header className="panel-surface__head"><strong>Notes</strong><span className="chip">notes/briefing.md</span></header>
+          <header className="panel-surface__head"><strong>Notes</strong><span className="chip">{notesName}</span></header>
           <textarea value={notes} onChange={e => setNotes(e.target.value)} placeholder="Shared plan, decisions and notes. Auto-saved to the project." />
           <div className="briefing__controls">
             <button className="btn" onClick={appendTranscript}>Append transcript</button>
-            <button className="btn" onClick={() => api.writeNote(projectId, 'briefing.md', notes).catch(e => setError(String(e)))}>Save now</button>
+            <button className="btn" onClick={() => api.writeNote(projectId, notesName, notes).catch(e => setError(String(e)))}>Save now</button>
           </div>
         </section>
       </Slot>

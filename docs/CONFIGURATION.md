@@ -78,6 +78,26 @@ POST /api/projects
 
 Paths must be existing directories. Explicit ids must match `[a-z0-9][a-z0-9-]{1,60}` and must not already exist. New chats bind to the selected project so briefs, RAG and tools use it.
 
+## Roleplay
+
+`config/roleplay_characters.json` stores character profiles. The API:
+
+```http
+GET /api/roleplay/characters
+PUT /api/roleplay/characters   { "characters": [...] }
+GET /api/avatars
+GET /api/avatars/{name}
+```
+
+Character fields: `id, name, handle, role, bio, personality, systemPrompt, startPrompt, concept, archetype, vibe, traits, dialogue, tips, genre, pronouns, dynamic, model, lane, avatar, voice, color, minWords, maxWords, turns`.
+
+- `id` is a lowercase slug; the server generates one from `name` when omitted and de-duplicates with `-2`, `-3`.
+- `minWords`/`maxWords` bound the prompt and the spoken text. Max also sets the TTS safety timeout.
+- Avatars are read-only from `backend/app/avatars/` (override with `AVATAR_DIR`); path traversal is rejected.
+- No NSFW seed characters are shipped. Fixed roleplay boundaries (adults, consent, fade-to-black, respect stop, never write the user’s actions) are app-owned.
+- Voice is browser TTS through a single-speaker queue, one character at a time. Emoji are spoken as names.
+- Hold-Space STT uses the browser SpeechRecognition API; transcript goes to the composer and is never auto-sent.
+
 ## Models
 
 `config/models.json` holds the catalog and aliases.
@@ -132,7 +152,7 @@ Skills are appended to the system prompt. `GET /api/skills` lists what the confi
 
 `devui.sessions` is created lazily. It stores:
 
-- `project_id`, `mode` (`interactive`/`briefing`), `status` (`active`/`left`/`completed`)
+- `project_id`, `mode` (`interactive`/`briefing`/`roleplay`), `status` (`active`/`left`/`completed`)
 - `layout` (left/right widths and open state, queue mode)
 - `panels` (per-panel model config + recent messages)
 - `per_model` (landing/briefing model configs)

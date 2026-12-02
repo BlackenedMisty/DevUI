@@ -29,6 +29,7 @@ DevUI grew from an empty scaffold into a working local developer chat/job runner
 - Settings: OpenCode Dark, VS Code Dark, Desktop Light; Small/Normal/Large text; center view; Git
 - `devui.sessions` persistence and `notes/` project notes; `POST /api/agents/unload`; always roots `/mnt/ssd-state/AI_SHARE` and `~/dev/github`
 - landing project creation; model runtime/text filters; shared prompt library API and skill search; ~1,100 skills and ~600 prompts exposed from the two directories
+- roleplay mode: character profiles (`/api/roleplay/characters`), avatars (`/api/avatars`), personality matrix, min/max words, per-character browser voice, single-speaker TTS, emoji-to-speech, hold-Space dictation, end-of-turn after audio
 
 ## Repos
 
@@ -67,7 +68,7 @@ DevUI grew from an empty scaffold into a working local developer chat/job runner
 
 ## Tests
 
-- Backend: **31 passed**.
+- Backend: **34 passed**.
 - Frontend: typecheck, test, build pass.
 - Template: `next build` passes.
 - Client Center: `next build` passes.
@@ -129,7 +130,8 @@ Expected answer anchors:
 - Beluchis has 3 local commits ahead, not pushed.
 - DevUI has local commits ahead, not pushed (push is owner-confirmed only).
 - Tool/skill execution is not wired into agent or briefing turns; RAG is used.
-- Briefing transcript is browser-cached; session metadata is in `devui.sessions`.
+- Roleplay voice is browser `speechSynthesis`; Kokoro/faster-whisper backend runtime is not built. Hold-Space STT uses browser SpeechRecognition.
+- Briefing/roleplay transcript is browser-cached; session metadata is in `devui.sessions`.
 - No automatic stream reattach after reload.
 - RAG index is 202 chunks and predates the latest docs/UI edits; re-index before relying on it.
 - Formal accessibility audit not done.

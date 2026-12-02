@@ -1,4 +1,4 @@
-import type { AgentJob, ClientRequest, Conversation, Gate, GitResult, Lane, LoadResult, Message, Mode, ModelInfo, ModelStatus, NoteFile, Project, ProjectFile, PromptFile, SessionRecord, Skill } from './types';
+import type { AgentJob, ClientRequest, Conversation, Gate, GitResult, Lane, LoadResult, Message, Mode, ModelInfo, ModelStatus, NoteFile, Project, ProjectFile, PromptFile, RoleplayCharacter, SessionRecord, Skill } from './types';
 
 const base = '';
 
@@ -25,6 +25,10 @@ export const api = {
   skills: () => json<{ skills: Skill[] }>('/api/skills'),
   prompts: (q = '', limit = 400) => json<{ prompts: PromptFile[] }>(`/api/prompts?q=${encodeURIComponent(q)}&limit=${limit}`),
   readPrompt: (id: string) => json<{ id: string; name: string; content: string }>(`/api/prompts/${encodeURIComponent(id)}`),
+  roleplayCharacters: () => json<{ characters: RoleplayCharacter[] }>('/api/roleplay/characters'),
+  saveRoleplayCharacters: (characters: RoleplayCharacter[]) => json<{ ok: boolean; characters: RoleplayCharacter[] }>('/api/roleplay/characters', { method: 'PUT', body: JSON.stringify({ characters }) }),
+  avatars: () => json<{ items: { name: string; url: string }[] }>('/api/avatars'),
+  avatarUrl: (name: string) => `/api/avatars/${encodeURIComponent(name)}`,
   agents: () => json<{ jobs: AgentJob[] }>('/api/agents'),
   loadAgent: (data: { model_id: string; context_size?: number | null; keep_alive?: string }) => json<LoadResult>('/api/agents/load', { method: 'POST', body: JSON.stringify(data) }),
   unloadAgent: (modelId: string) => json<{ ok: boolean; error?: string }>('/api/agents/unload', { method: 'POST', body: JSON.stringify({ model_id: modelId }) }),

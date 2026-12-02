@@ -61,7 +61,7 @@ npm test
 npm run build
 ```
 
-Current expected: **31 backend tests pass**; frontend typecheck, test and build pass.
+Current expected: **34 backend tests pass**; frontend typecheck, test and build pass.
 
 ## Key services
 
@@ -76,6 +76,7 @@ Current expected: **31 backend tests pass**; frontend typecheck, test and build 
 | Sessions | `backend/app/api/sessions.py`, `backend/app/services/sessions.py` |
 | Project notes | `backend/app/services/notes.py` |
 | Prompts | `backend/app/api/prompts.py`, `backend/app/services/prompts.py` |
+| Roleplay characters + avatars | `backend/app/api/roleplay.py`, `backend/app/services/roleplay.py` |
 | Skills | `backend/app/api/skills.py`, `backend/app/services/skills.py` |
 | Model catalog | `backend/app/api/models.py`, `backend/app/services/models.py` |
 | Tool registry | `backend/app/tools/registry.py` |
@@ -99,6 +100,9 @@ Single React/TS/Vite app in `frontend/src`.
 | Model picker/config | `frontend/src/components/ModelConfigPanel.tsx` |
 | Panel chat, queue, stop | `frontend/src/components/AgentPanel.tsx` |
 | Briefing room | `frontend/src/components/BriefingRoom.tsx` |
+| Character manager | `frontend/src/components/CharacterManagerPanel.tsx` |
+| Roleplay rules + emoji speech | `frontend/src/lib/roleplayRules.ts` |
+| Single-speaker TTS queue | `frontend/src/lib/audio.ts` |
 | Notes / files / history | `frontend/src/components/*Panel.tsx` |
 | API client | `frontend/src/lib/api.ts` |
 | Types | `frontend/src/lib/types.ts` |
@@ -108,6 +112,7 @@ Key UI behaviour:
 
 - The **landing page** is the only place a project is chosen. The project locks until **Leave** or **Done**.
 - Two room modes: **Interactive** (one model per panel) and **Briefing** (shared chat, per-model roles/colours/turns).
+- **Roleplay** is a third shared room: character profiles, avatars, personality matrix, min/max words, per-character browser voice, single-speaker TTS and hold-Space STT.
 - Slots are named left/center/right; collapsible, drag-resizable, drag-rearrangeable.
 - Panels have their own composer; busy panels queue; **Stop** clears the queue; **× Unload** frees the lane.
 - Session layout/config is persisted in `devui.sessions`; theme, text size, center view and the Briefing transcript are browser-local.
@@ -173,6 +178,10 @@ GET  /api/skills
 GET  /api/skills/search?q=
 GET  /api/prompts?q=
 GET  /api/prompts/{id}
+GET  /api/roleplay/characters
+PUT  /api/roleplay/characters
+GET  /api/avatars
+GET  /api/avatars/{name}
 GET  /api/sessions/last
 POST /api/sessions
 PATCH /api/sessions/{id}

@@ -63,13 +63,26 @@ The project is only selected here. To change projects, press **Leave** or **Done
 - **Left panel** — per-model status, turn count, **∞** for unlimited, and **Start / Stop**.
 - **Center** — the shared briefing chat. Send the first message or topic.
 - **Right panel** — shared notes, saved to `notes/briefing.md` in the project. **Append transcript** copies the chat into the notes.
-- Each model config has a role/system prompt, reply word target, **turns**, **colour** (text or name), skills and tools.
+- Each model config has a role/system prompt, **min/max words**, **turns**, **colour** (text or name), skills and tools.
 - **Introductions do not count as turns.**
 - **Turn mode**:
   - **Free** — round robin, then your turn.
   - **Reset** — models keep talking while turns remain; your message resets the turns.
 - **Stop** sets every turn count to 0 and waits for you. Sending a message resets the turns.
 - Notes auto-save to the project; **Save now** forces a write.
+
+## Roleplay mode
+
+Roleplay is Briefing with character profiles.
+
+- **Characters** are chosen on the landing page from the shared library, or created with **Manage characters**.
+- Each profile has: name, handle, role, bio, personality, system/world prompt, greeting, **personality matrix** (concept, archetype, vibe, traits, dialogue, tips, genre, pronouns, dynamic), avatar, voice, colour, model, **min words**, **max words** and turns.
+- The room uses the same shared chat and turn loop as Briefing. Messages show the character avatar and colour.
+- **Min/max words** are enforced in the prompt; max also caps the spoken text and TTS safety timeout, so one turn cannot run for minutes.
+- **Voice on** uses one global speaker queue: only one character speaks at a time, and the AI turn finishes only when the audio ends (or is skipped/errors). **Stop** cancels speech.
+- Emoji are spoken as names (`❤️` → “red heart”).
+- **Hold Space to talk** records with the browser SpeechRecognition API; release to stop, then edit the transcript in the composer and press **Send**. It never auto-sends, and recording is blocked while a character is speaking.
+- Character notes use `notes/roleplay.md`.
 
 ## Adding a model
 
@@ -80,7 +93,7 @@ The project is only selected here. To change projects, press **Leave** or **Done
    - **System prompt / role**.
    - **Placement** (Interactive): Auto, Left, Right, Center, or All slots.
    - **Turn count** (Briefing): blank = unlimited.
-   - **Reply length (words)** — the model keeps its token budget but rewrites to fit the word target.
+   - **Min words / max words** — bounds the reply; max also caps spoken text.
    - **Text colour** (Briefing) and **colour target** — text (default) or name.
    - **Prompts** — search the shared prompt/command library and **use** one to fill the system prompt.
    - **Skills** — search the shared skill library (AI_SHARE, `~/dev/github/agent-skills/plugins`). Select any number.

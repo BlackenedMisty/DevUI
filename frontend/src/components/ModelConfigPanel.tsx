@@ -39,7 +39,8 @@ export function ModelConfigPanel({ open, mode, initialModel, existing, submitLab
   const [placement, setPlacement] = useState<Placement>('auto');
   const [color, setColor] = useState(COLORS[0]);
   const [colorTarget, setColorTarget] = useState<ColorTarget>('text');
-  const [replyWords, setReplyWords] = useState<string>('');
+  const [minWords, setMinWords] = useState<string>('');
+  const [maxWords, setMaxWords] = useState<string>('');
   const [turns, setTurns] = useState<string>('');
   const [selectedTools, setSelectedTools] = useState<Set<string>>(new Set(['rag', 'files']));
   const [error, setError] = useState('');
@@ -50,7 +51,7 @@ export function ModelConfigPanel({ open, mode, initialModel, existing, submitLab
     setQuery(''); setLaneFilter('all'); setSkillQuery(''); setPromptQuery(''); setPromptError(''); setError(''); setSaving(false);
     setSystemPrompt(''); setSelectedSkills(new Set()); setInteraction('interactive');
     setPlacement('auto'); setColor(COLORS[0]); setColorTarget('text');
-    setReplyWords(''); setTurns(''); setSelectedTools(new Set(['rag', 'files']));
+    setMinWords(''); setMaxWords(''); setTurns(''); setSelectedTools(new Set(['rag', 'files']));
     if (initialModel) {
       setPicked(initialModel); setContextSize(initialModel.num_ctx || 32768); setStep('configure');
     } else {
@@ -109,17 +110,20 @@ export function ModelConfigPanel({ open, mode, initialModel, existing, submitLab
 
   async function save() {
     if (!picked) return;
-    const words = replyWords.trim() ? Number(replyWords) : null;
+    const min = minWords.trim() ? Number(minWords) : null;
+    const max = maxWords.trim() ? Number(maxWords) : null;
     const turnCount = turns.trim() ? Number(turns) : null;
-    if (words !== null && (!Number.isFinite(words) || words < 10)) { setError('Reply length must be at least 10 words.'); return; }
+    if (min !== null && (!Number.isFinite(min) || min < 0)) { setError('Minimum words must be 0 or more.'); return; }
+    if (max !== null && (!Number.isFinite(max) || max < 1)) { setError('Maximum words must be at least 1.'); return; }
+    if (min !== null && max !== null && min > max) { setError('Minimum words cannot exceed maximum words.'); return; }
     if (turnCount !== null && (!Number.isFinite(turnCount) || turnCount < 0)) { setError('Turns must be 0 or more.'); return; }
     setSaving(true); setError('');
     const config: PanelConfigInput = {
       modelId: picked.id, label: picked.label, lane: picked.lane, model: picked.model,
-      slot: mode === 'briefing' ? 'center' : placement,
+      slot: mode === 'interactive' ? placement : 'center',
       contextSize, systemPrompt, skills: [...selectedSkills], interaction,
-      color, colorTarget, replyWords: mode === 'briefing' ? words : null,
-      turns: mode === 'briefing' ? turnCount : null, tools: [...selectedTools]
+      color, colorTarget, minWords: min, maxWords: max,
+      turns: mode === 'interactive' ? null : turnCount, tools: [...selectedTools]
     };
     const result = await onSave(config);
     setSaving(false);
@@ -132,7 +136,7 @@ export function ModelConfigPanel({ open, mode, initialModel, existing, submitLab
       <div className="panel panel--model" role="dialog" aria-modal="true" aria-label="Configure model">
         <header className="panel__head">
           <div>
-            <h2>{step === 'pick' ? 'Add a model' : mode === 'briefing' ? 'Briefing model' : 'Configure model'}</h2>
+            <h2>{step === 'pick' ? 'Add a model' : mode === 'briefing' ? 'Briefing model' : mode === 'roleplay' ? 'Roleplay character' : 'Configure model'}</h2>
             <p className="status">{step === 'pick' ? `${available.length} models available` : picked?.label}</p>
           </div>
           <button className="btn btn--icon" aria-label="Close" onClick={onClose}>×</button>
@@ -191,16 +195,20 @@ export function ModelConfigPanel({ open, mode, initialModel, existing, submitLab
 
             <label className="config-field">
               <span>System prompt / role</span>
-              <textarea rows={4} value={systemPrompt} onChange={e => setSystemPrompt(e.target.value)} placeholder={mode === 'briefing' ? 'You are the system engineer…' : 'Leave blank for the READ-only agent default.'} />
+              <textarea rows={4} value={systemPrompt} onChange={e => setSystemPrompt(e.target.value)} placeholder={mode === 'interactive' ? 'Leave blank for the READ-only agent default.' : 'You are the system engineer…'} />
             </label>
 
             <div className="config-grid">
               <label className="config-field">
-                <span>Reply length (words)</span>
-                <input type="number" min={10} step={10} value={replyWords} onChange={e => setReplyWords(e.target.value)} placeholder="No limit" />
-                <small>Model keeps its token budget but rewrites to fit.</small>
+                <span>Min words</span>
+                <input type="number" min={0} step={10} value={minWords} onChange={e => setMinWords(e.target.value)} placeholder="No minimum" />
               </label>
-              {mode === 'briefing' && (
+              <label className="config-field">
+                <span>Max words</span>
+                <input type="number" min={1} step={10} value={maxWords} onChange={e => setMaxWords(e.target.value)} placeholder="No maximum" />
+                <small>Bounds the reply and the spoken turn so audio cannot run for minutes.</small>
+              </label>
+              {mode !== 'interactive' && (
                 <label className="config-field">
                   <span>Text colour</span>
                   <div className="color-row">

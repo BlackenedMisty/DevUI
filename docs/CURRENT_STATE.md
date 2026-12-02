@@ -9,8 +9,12 @@ DevUI Phase 1–7 complete; P8–P11 implemented/partial; **P12 UI redesign buil
 - `POST /api/client/notify-done` records a completed session as a Client Center communication when the project path maps to a client.
 - Always-available read roots: `/mnt/ssd-state/AI_SHARE` and `~/dev/github` for skills/agents/tools.
 - Landing **＋ New project** creates a project; `project_id` is optional and auto-slugged when omitted. Model picker filters by runtime (`docker-gpu`/`docker-cpu`/`nas`) and text search. Config page searches ~1,100 skills and ~600 prompt/command files; using a prompt fills the system prompt.
+- **Roleplay mode** shares the Briefing room with per-character profiles: avatar, role/bio, personality matrix, system prompt, greeting, voice, colour, min/max words and turns. Characters are stored in `config/roleplay_characters.json` via `/api/roleplay/characters`; avatars are served from `/api/avatars`.
+- **Word bounds:** each model/character has **min words** and **max words**. The prompt states the range, the reply is capped at max, and max also caps spoken text so a turn cannot run for minutes.
+- **Voice:** per-character browser TTS through a single-speaker queue; only one character speaks at a time, and the AI turn ends after `onend`/`ended` (or skip/error). Emoji are spoken as names (`❤️` → “red heart”). **Hold Space** records through the browser SpeechRecognition API, inserts the transcript into the composer, and never auto-sends.
+- **Audio limits:** voice can be toggled off; Stop cancels upstream, clears the speech queue and stops audio. Speech is half-duplex with recording; no overlap.
 - Backend FastAPI `/health`, conversations, chat SSE native Ollama `/api/chat`, cancel, `/api/embed`, ollama servers/pull, system, metrics, config, CC job-store helpers.
-- **P5 tool harness:** registry, dispatcher, profiles, allowlist, path containment, secret denylist, write diff, execFile-only, budgets, audit, gates, stop/resume, gate UI. 31 backend tests pass.
+- **P5 tool harness:** registry, dispatcher, profiles, allowlist, path containment, secret denylist, write diff, execFile-only, budgets, audit, gates, stop/resume, gate UI. 34 backend tests pass.
 - **P6 Client Center:** minimal CC schema, request/job state, `/api/client/*`, `/api/developer/*`, request intake/sync/approve/reply, CC request UI.
 - **P7 context:** project briefs, symbol/file maps, job-state files, loop detector, read-before-dump, brief injection, `/api/context/*`.
 - **P8 RAG:** per-project vector index (`vectors.npy`, `chunks.jsonl`, `meta.json`), CPU qwen embeddings, incremental hash check, hot/cold cache, `/api/rag/index|search|status`, `rag.search`/`rag.index` tools. Full DevUI index verified: **202 chunks, 1024 dims**, search returned `backend/app/services/conversations.py` at **0.6264**.
@@ -24,7 +28,9 @@ DevUI Phase 1–7 complete; P8–P11 implemented/partial; **P12 UI redesign buil
 ## Known limitations
 
 - Agent/briefing turns pass tools and skills as instructions/config; **tool execution is not wired yet**. RAG retrieval is used.
-- Briefing transcript lives in `localStorage` while session metadata is in `devui.sessions`.
+- Roleplay voice is browser `speechSynthesis`; the Kokoro/faster-whisper backend runtime is not built.
+- Hold-Space STT uses browser SpeechRecognition (vendor support/network may vary); no backend STT yet.
+- Briefing/roleplay transcript lives in `localStorage` while session metadata is in `devui.sessions`.
 - No automatic stream reattach after a page reload; resume restores the room, not an in-flight turn.
 - **Done** records a CC communication only when the project path maps to a `public.clients.project_path`.
 - Drag/resize and slot rearrangement have had light manual testing, not an automated suite.

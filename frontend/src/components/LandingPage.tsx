@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ModelConfigPanel } from './ModelConfigPanel';
-import type { AppMode, ModelStatus, PanelConfigInput, Project, QueueMode, SessionRecord } from '../lib/types';
+import { CharacterManagerPanel } from './CharacterManagerPanel';
+import { api } from '../lib/api';
+import { characterToConfig } from '../lib/roleplayRules';
+import type { AppMode, ModelStatus, PanelConfigInput, Project, QueueMode, RoleplayCharacter, SessionRecord } from '../lib/types';
 
 interface StartArgs {
   projectId: string;
@@ -27,6 +30,8 @@ export function LandingPage({ projects, status, last, busy, onCreateProject, onR
   const [createForm, setCreateForm] = useState({ name: '', project_id: '', path: '', remote: 'origin', branch: 'main' });
   const [mode, setMode] = useState<AppMode>('interactive');
   const [configs, setConfigs] = useState<PanelConfigInput[]>([]);
+  const [characters, setCharacters] = useState<RoleplayCharacter[]>([]);
+  const [managingCharacters, setManagingCharacters] = useState(false);
   const [queueMode, setQueueMode] = useState<QueueMode>('free');
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState('');
@@ -36,17 +41,42 @@ export function LandingPage({ projects, status, last, busy, onCreateProject, onR
     if (!projectId && projects[0]) setProjectId(projects[0].project_id);
   }, [projects, projectId]);
 
-  const loadedById = useMemo(() => new Map(status.map(item => [item.id, item.loaded])), [status]);
-  const projectName = (id: string) => projects.find(p => p.project_id === id)?.name ?? id;
-  const lastMissing = last ? last.panels.filter(panel => !loadedById.get(panel.modelId)).length : 0;
+  useEffect(() => {
+    api.roleplayCharacters().then(data => setCharacters(data.characters ?? [])).catch(() => setCharacters([]));
+  }, []);
+
+  function addCharacter(character: RoleplayCharacter) {
+    if (configs.some(config => config.characterId === character.id)) return;
+    const ids = [...configs.map(config => config.characterId).filter(Boolean) as string[], character.id];
+    const selected = ids.map(id => characters.find(item => item.id === id)).filter(Boolean) as RoleplayCharacter[];
+    setConfigs(selected.map(item => characterToConfig(item, item.model, item.lane, selected)));
+  }
 
   function addConfig(config: PanelConfigInput) {
-    setConfigs(current => [...current, { ...config, slot: mode === 'briefing' ? 'center' : config.slot }]);
+    setConfigs(current => [...current, { ...config, slot: mode === 'interactive' ? config.slot : 'center' }]);
   }
 
   function removeConfig(index: number) {
+    if (mode === 'roleplay') {
+      const ids = configs.map(config => config.characterId).filter(Boolean) as string[];
+      ids.splice(index, 1);
+      const selected = ids.map(id => characters.find(item => item.id === id)).filter(Boolean) as RoleplayCharacter[];
+      setConfigs(selected.map(item => characterToConfig(item, item.model, item.lane, selected)));
+      return;
+    }
     setConfigs(current => current.filter((_, i) => i !== index));
   }
+
+  function changeMode(next: AppMode) {
+    if (next === mode) return;
+    setMode(next);
+    setConfigs([]);
+    setError('');
+  }
+
+  const loadedById = useMemo(() => new Map(status.map(item => [item.id, item.loaded])), [status]);
+  const projectName = (id: string) => projects.find(p => p.project_id === id)?.name ?? id;
+  const lastMissing = last ? last.panels.filter(panel => !loadedById.get(panel.modelId)).length : 0;
 
   async function createProject() {
     setCreateError('');
@@ -63,7 +93,7 @@ export function LandingPage({ projects, status, last, busy, onCreateProject, onR
   async function start() {
     setError('');
     if (!projectId) { setError('Choose a project first.'); return; }
-    if (configs.length === 0) { setError('Add at least one model.'); return; }
+    if (configs.length === 0) { setError(mode === 'roleplay' ? 'Add at least one character.' : 'Add at least one model.'); return; }
     const result = await onStart({ projectId, mode, configs, queueMode, rewarm: true });
     if (!result.ok) setError(result.error || 'Could not start that session.');
   }
@@ -126,8 +156,9 @@ export function LandingPage({ projects, status, last, busy, onCreateProject, onR
           <div className="config-field">
             <span>Mode</span>
             <div className="segmented" role="group" aria-label="Room mode">
-              <button aria-pressed={mode === 'interactive'} onClick={() => setMode('interactive')}>Interactive</button>
-              <button aria-pressed={mode === 'briefing'} onClick={() => setMode('briefing')}>Briefing</button>
+              <button aria-pressed={mode === 'interactive'} onClick={() => changeMode('interactive')}>Interactive</button>
+              <button aria-pressed={mode === 'briefing'} onClick={() => changeMode('briefing')}>Briefing</button>
+              <button aria-pressed={mode === 'roleplay'} onClick={() => changeMode('roleplay')}>Roleplay</button>
             </div>
           </div>
         </div>
@@ -135,7 +166,9 @@ export function LandingPage({ projects, status, last, busy, onCreateProject, onR
         <p className="hint">
           {mode === 'interactive'
             ? 'Model chat panels on the left and right, shared editor in the centre.'
-            : 'Models share one chat room, introduce themselves, then take turns on your topic.'}
+            : mode === 'briefing'
+              ? 'Models share one chat room, introduce themselves, then take turns on your topic.'
+              : 'Characters share one room with avatars, personality, per-character voice and word-bounded turns.'}
         </p>
 
         {mode === 'briefing' && (
@@ -148,23 +181,68 @@ export function LandingPage({ projects, status, last, busy, onCreateProject, onR
           </label>
         )}
 
-        <div className="landing__models-head">
-          <h3>Models</h3>
-          <button className="btn" onClick={() => setAdding(true)}>＋ Add model</button>
-        </div>
-        {configs.length === 0 && <p className="muted">No models yet. Add one to choose its slot and settings.</p>}
-        <div className="landing__model-list">
-          {configs.map((config, index) => (
-            <div key={`${config.modelId}-${index}`} className="landing__model">
-              <span className="agent-dot agent-dot--idle" />
-              <div className="landing__model-text">
-                <b>{config.label}</b>
-                <small>{mode === 'briefing' ? `${config.turns ?? '∞'} turns · ${config.replyWords ?? 'no'} word cap` : `slot: ${config.slot}`} · {config.contextSize.toLocaleString()} ctx</small>
+        {mode === 'roleplay' ? (
+          <>
+            <div className="landing__models-head">
+              <h3>Characters</h3>
+              <div className="landing__model-actions">
+                <button className="btn" onClick={() => setManagingCharacters(true)}>Manage characters</button>
               </div>
-              <button className="btn btn--icon btn--danger" aria-label={`Remove ${config.label}`} onClick={() => removeConfig(index)}>×</button>
             </div>
-          ))}
-        </div>
+            {characters.length === 0 && <p className="muted">No characters yet. Create one in <b>Manage characters</b>.</p>}
+            <div className="character-pick-list">
+              {characters.map(character => {
+                const added = configs.some(config => config.characterId === character.id);
+                return (
+                  <div key={character.id} className={`character-pick ${added ? 'character-pick--added' : ''}`}>
+                    {character.avatar ? <img src={api.avatarUrl(character.avatar)} alt="" /> : <span className="character-row__fallback">{character.name.slice(0, 1)}</span>}
+                    <div>
+                      <b style={{ color: character.color }}>{character.name}</b>
+                      <small>{character.role || 'character'} · {character.minWords ?? 0}–{character.maxWords ?? '∞'} words</small>
+                      <small>{character.personality || character.bio || character.model.split('/').pop()}</small>
+                    </div>
+                    <button className="btn" disabled={added} onClick={() => addCharacter(character)}>{added ? 'Added' : 'Add'}</button>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="landing__models-head">
+              <h3>Models</h3>
+              <button className="btn" onClick={() => setAdding(true)}>＋ Add model</button>
+            </div>
+            {configs.length === 0 && <p className="muted">No models yet. Add one to choose its slot and settings.</p>}
+            <div className="landing__model-list">
+              {configs.map((config, index) => (
+                <div key={`${config.modelId}-${index}`} className="landing__model">
+                  <span className="agent-dot agent-dot--idle" />
+                  <div className="landing__model-text">
+                    <b>{config.label}</b>
+                    <small>{mode === 'briefing' ? `${config.turns ?? '∞'} turns · ${config.minWords ?? 0}–${config.maxWords ?? '∞'} words` : `slot: ${config.slot}`} · {config.contextSize.toLocaleString()} ctx</small>
+                  </div>
+                  <button className="btn btn--icon btn--danger" aria-label={`Remove ${config.label}`} onClick={() => removeConfig(index)}>×</button>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {mode === 'roleplay' && configs.length > 0 && (
+          <div className="landing__model-list">
+            {configs.map((config, index) => (
+              <div key={`${config.characterId}-${index}`} className="landing__model">
+                {config.avatarUrl ? <img className="briefing__avatar" src={config.avatarUrl} alt="" /> : <span className="agent-dot agent-dot--idle" />}
+                <div className="landing__model-text">
+                  <b>{config.label}</b>
+                  <small>{config.characterRole || 'character'} · {config.turns ?? '∞'} turns · {config.minWords ?? 0}–{config.maxWords ?? '∞'} words</small>
+                </div>
+                <button className="btn btn--icon btn--danger" aria-label={`Remove ${config.label}`} onClick={() => removeConfig(index)}>×</button>
+              </div>
+            ))}
+          </div>
+        )}
 
         <div className="landing__actions">
           <button className="btn btn--primary" onClick={start} disabled={busy || !projectId || configs.length === 0}>
@@ -182,6 +260,12 @@ export function LandingPage({ projects, status, last, busy, onCreateProject, onR
         submitLabel="Add"
         onClose={() => setAdding(false)}
         onSave={config => { addConfig(config); return { ok: true }; }}
+      />
+
+      <CharacterManagerPanel
+        open={managingCharacters}
+        onClose={() => setManagingCharacters(false)}
+        onSaved={rows => { setCharacters(rows); }}
       />
 
       {creating && (

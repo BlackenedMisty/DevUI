@@ -23,6 +23,7 @@ from app.api.models import router as models_router
 from app.api.agents import router as agents_router
 from app.api.sessions import router as sessions_router, project_router as project_files_router
 from app.api.prompts import router as prompts_router
+from app.api.roleplay import router as roleplay_router, avatars as avatars_router
 
 setup_logging()
 
@@ -50,6 +51,8 @@ app.include_router(agents_router)
 app.include_router(sessions_router)
 app.include_router(project_files_router)
 app.include_router(prompts_router)
+app.include_router(roleplay_router)
+app.include_router(avatars_router)
 
 dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 if dist.exists():
